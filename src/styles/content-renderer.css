@@ -20,13 +20,13 @@
 .message[data-role="assistant"] .message-content h1,
 .message[data-role="assistant"] .message-content h2,
 .message[data-role="assistant"] .message-content h3 {
-  margin: 14px 0 6px;
+  margin: 18px 0 7px;
   @apply text-primary;
   letter-spacing: -.02em;
 }
-.message[data-role="assistant"] .message-content h1 { font-size: 15px; font-weight: 500; }
-.message[data-role="assistant"] .message-content h2 { font-size: 13px; font-weight: 500; }
-.message[data-role="assistant"] .message-content h3 { font-size: 13px; font-weight: 500; }
+.message[data-role="assistant"] .message-content h1 { font-size: 18px; font-weight: 500; }
+.message[data-role="assistant"] .message-content h2 { font-size: 15px; font-weight: 500; }
+.message[data-role="assistant"] .message-content h3 { font-size: 14px; font-weight: 500; }
 .message[data-role="assistant"] .message-content hr { margin: 14px 0; border: 0; border-top: 1px solid var(--border); }
 .message[data-role="assistant"] .message-content blockquote {
   margin: 8px 0;

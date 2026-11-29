@@ -214,7 +214,7 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
           setContextMenu({ x: event.clientX, y: event.clientY, session, project });
         }}
       >
-        {favorites.includes(session.filePath) ? <span className="flex-none text-[11px] text-accent-text"><Star size={10} fill="currentColor" /></span> : null}
+        {favorites.includes(session.filePath) ? <span className="flex-none text-[12px] text-accent-text"><Star size={10} fill="currentColor" /></span> : null}
         {renaming === session.filePath ? (
           <input
             className="w-full min-w-0 rounded-[6px] border border-accent bg-panel px-[7px] py-1 text-[13px] text-primary outline-0 shadow-[0_0_0_2px_var(--accent-subtle)]"
@@ -231,9 +231,9 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
         ) : (
           <>
             <span className={`min-w-0 flex-1 overflow-hidden text-[13px] leading-[1.45] text-primary text-ellipsis whitespace-nowrap ${active ? '[font-weight:500]' : '[font-weight:500]'}`} title={sessionTitle(session)}>{sessionTitle(session)}</span>
-            {session.live ? <span className="flex-none rounded-[6px] border border-[color-mix(in_srgb,var(--success)_30%,var(--border))] bg-[color-mix(in_srgb,var(--success)_12%,transparent)] px-[5px] py-px text-[11px] font-medium text-success">live</span> : null}
-            {session.tmux ? <span className="flex-none rounded-[6px] border border-[color-mix(in_srgb,var(--accent)_30%,var(--border))] bg-accent-subtle px-[5px] py-px text-[11px] font-medium text-accent-text">tmux</span> : null}
-            <span className={`flex-none text-[11px] leading-[1.3] tabular-nums whitespace-nowrap ${active ? 'text-accent-text opacity-80' : 'text-ghost group-hover:text-dim'}`}>{formatRelativeTime(session.timestamp)}</span>
+            {session.live ? <span className="flex-none rounded-[6px] border border-[color-mix(in_srgb,var(--success)_30%,var(--border))] bg-[color-mix(in_srgb,var(--success)_12%,transparent)] px-[5px] py-px text-[12px] font-medium text-success">live</span> : null}
+            {session.tmux ? <span className="flex-none rounded-[6px] border border-[color-mix(in_srgb,var(--accent)_30%,var(--border))] bg-accent-subtle px-[5px] py-px text-[12px] font-medium text-accent-text">tmux</span> : null}
+            <span className={`flex-none text-[12px] leading-[1.3] tabular-nums whitespace-nowrap ${active ? 'text-accent-text opacity-80' : 'text-ghost group-hover:text-dim'}`}>{formatRelativeTime(session.timestamp)}</span>
           </>
         )}
       </div>
@@ -293,15 +293,15 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
               <div className="absolute right-0 top-full z-[130] mt-1.5 flex w-[300px] flex-col gap-0.5 rounded-[var(--radius-md)] border border-line-hover bg-elevated p-[5px] shadow-md" onClick={(event) => event.stopPropagation()}>
                 <button className="group flex w-full items-start gap-[9px] rounded-lg border border-transparent bg-transparent px-[9px] py-2 text-left text-primary cursor-pointer transition-[background-color,border-color] duration-[var(--duration-fast)] hover:border-line hover:bg-glass-hover" type="button" onClick={() => { setModeMenuOpen(false); void controller.newSession(); }}>
                   <span className="mt-px grid h-[26px] w-[26px] flex-none place-items-center rounded-[6px] text-secondary transition-colors group-hover:bg-accent-subtle group-hover:text-accent-text"><PenLine size={12} /></span>
-                  <span className="flex min-w-0 flex-col gap-px text-left"><strong className="text-[13px] font-medium leading-[1.35] text-primary">直接改工作区</strong><small className="text-[11px] leading-[1.45] text-dim">Pi 直接修改当前项目文件</small></span>
+                  <span className="flex min-w-0 flex-col gap-px text-left"><strong className="text-[13px] font-medium leading-[1.35] text-primary">直接改工作区</strong><small className="text-[12px] leading-[1.45] text-dim">Pi 直接修改当前项目文件</small></span>
                 </button>
                 <button className="group flex w-full items-start gap-[9px] rounded-lg border border-transparent bg-transparent px-[9px] py-2 text-left text-primary cursor-pointer transition-[background-color,border-color] duration-[var(--duration-fast)] hover:border-line hover:bg-glass-hover" type="button" onClick={() => { setModeMenuOpen(false); void startIsolated(); }}>
                   <span className="mt-px grid h-[26px] w-[26px] flex-none place-items-center rounded-[6px] text-secondary transition-colors group-hover:bg-accent-subtle group-hover:text-accent-text"><GitBranch size={12} /></span>
-                  <span className="flex min-w-0 flex-col gap-px text-left"><strong className="text-[13px] font-medium leading-[1.35] text-primary">独立副本（worktree）</strong><small className="text-[11px] leading-[1.45] text-dim">改动留在隔离检出中，可并行、审阅后再合并</small></span>
+                  <span className="flex min-w-0 flex-col gap-px text-left"><strong className="text-[13px] font-medium leading-[1.35] text-primary">独立副本（worktree）</strong><small className="text-[12px] leading-[1.45] text-dim">改动留在隔离检出中，可并行、审阅后再合并</small></span>
                 </button>
                 <button className="group flex w-full items-start gap-[9px] rounded-lg border border-transparent bg-transparent px-[9px] py-2 text-left text-primary cursor-pointer transition-[background-color,border-color] duration-[var(--duration-fast)] hover:border-line hover:bg-glass-hover" type="button" onClick={() => { setModeMenuOpen(false); void controller.newResearchSession(); }}>
                   <span className="mt-px grid h-[26px] w-[26px] flex-none place-items-center rounded-[6px] text-secondary transition-colors group-hover:bg-accent-subtle group-hover:text-accent-text"><Eye size={12} /></span>
-                  <span className="flex min-w-0 flex-col gap-px text-left"><strong className="text-[13px] font-medium leading-[1.35] text-primary">只读调研</strong><small className="text-[11px] leading-[1.45] text-dim">以计划模式开始，只读不改</small></span>
+                  <span className="flex min-w-0 flex-col gap-px text-left"><strong className="text-[13px] font-medium leading-[1.35] text-primary">只读调研</strong><small className="text-[12px] leading-[1.45] text-dim">以计划模式开始，只读不改</small></span>
                 </button>
               </div>
             ) : null}
@@ -311,14 +311,14 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
         {liveInstances.length > 1 ? (
           <div className="border-b border-line px-2 pt-1 pb-2" aria-label="运行中的会话">
             <button
-              className="flex min-h-7 w-full cursor-pointer items-center gap-[7px] mb-[3px] rounded-md border-0 bg-transparent px-[9px] py-1 text-left text-[11px] font-medium text-dim select-none transition-[background-color,color] duration-[var(--duration-fast)] hover:bg-glass-hover hover:text-primary"
+              className="flex min-h-7 w-full cursor-pointer items-center gap-[7px] mb-[3px] rounded-md border-0 bg-transparent px-[9px] py-1 text-left text-[12px] font-medium text-dim select-none transition-[background-color,color] duration-[var(--duration-fast)] hover:bg-glass-hover hover:text-primary"
               type="button"
               aria-expanded={liveOpen}
               onClick={() => setLiveOpen((value) => !value)}
             >
               <span className={`inline-flex w-3 flex-none items-center justify-center text-[12px] leading-none text-secondary transition-transform duration-[var(--duration-fast)]${liveOpen ? '' : ' -rotate-90'}`} aria-hidden="true"><ChevronRight size={12} /></span>
               <span>运行中</span>
-              <span className="ml-auto min-w-4 rounded-[6px] bg-muted px-[5px] py-px text-center text-[11px] font-medium text-dim tabular-nums">{liveInstances.length}</span>
+              <span className="ml-auto min-w-4 rounded-[6px] bg-muted px-[5px] py-px text-center text-[12px] font-medium text-dim tabular-nums">{liveInstances.length}</span>
             </button>
             {liveOpen ? liveInstances.map((instance) => {
               const path = instance.projectPath || instance.project_path || '';
@@ -326,7 +326,7 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
               const name = basename(path) || '无文件夹';
               return (
                 <div
-                  className={`group flex w-full items-center gap-1 rounded-[6px] px-2 py-1.5 text-[11px] text-secondary${active ? ' bg-glass-active text-accent-text' : ' hover:bg-glass-hover'}`}
+                  className={`group flex w-full items-center gap-1 rounded-[6px] px-2 py-1.5 text-[12px] text-secondary${active ? ' bg-glass-active text-accent-text' : ' hover:bg-glass-hover'}`}
                   key={instance.pid}
                 >
                   <button
@@ -339,7 +339,7 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
                     <span className={`h-1.5 w-1.5 shrink-0 rounded-full${active ? ' bg-accent-text' : ' bg-success'}`} />
                     <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{name}</span>
                   </button>
-                  <span className={`shrink-0 text-[11px] ${active ? 'text-accent-text' : 'text-dim'}`}>
+                  <span className={`shrink-0 text-[12px] ${active ? 'text-accent-text' : 'text-dim'}`}>
                     {active ? (snapshot.extensionUiRequest ? '等待授权' : snapshot.isStreaming ? '生成中' : '当前窗口') : '可切换'}
                   </span>
                   {!active ? (
@@ -373,7 +373,7 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
               result sets from looking like one inconsistent list. */}
           {query && snapshot.sessionSearchResults.length ? (
             <div className="mb-3">
-              <div className="flex min-h-7 w-full cursor-default items-center gap-[7px] mb-[3px] rounded-md px-[9px] py-1 text-left text-[11px] font-medium text-accent-text select-none"><span>消息内容匹配</span><span className="ml-auto min-w-4 rounded-[6px] bg-muted px-[5px] py-px text-center text-[11px] font-medium text-dim tabular-nums">{snapshot.sessionSearchResults.length}</span></div>
+              <div className="flex min-h-7 w-full cursor-default items-center gap-[7px] mb-[3px] rounded-md px-[9px] py-1 text-left text-[12px] font-medium text-accent-text select-none"><span>消息内容匹配</span><span className="ml-auto min-w-4 rounded-[6px] bg-muted px-[5px] py-px text-center text-[12px] font-medium text-dim tabular-nums">{snapshot.sessionSearchResults.length}</span></div>
               <div className="flex flex-col gap-0.5 pb-0.5">
                 {snapshot.sessionSearchResults.map((result) => {
                   const match = snapshot.sessionProjects
@@ -396,7 +396,7 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
                     <div key={result.filePath}>
                       {renderSession(session, project)}
                       {result.matches.slice(0, 3).map((item, index) => (
-                        <div className="px-[11px] py-1 text-[11px] leading-[1.45] text-dim" key={`${result.filePath}-${index}`}>{item.snippet}</div>
+                        <div className="px-[11px] py-1 text-[12px] leading-[1.45] text-dim" key={`${result.filePath}-${index}`}>{item.snippet}</div>
                       ))}
                     </div>
                   );
@@ -407,16 +407,19 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
 
           {!query && favoriteSessions.length ? (
             <div className="mb-3">
-              <div className="flex min-h-7 w-full cursor-default items-center gap-[7px] mb-[3px] rounded-md px-[9px] py-1 text-left text-[11px] font-medium text-accent-text select-none"><span className="flex-none text-[11px] text-accent-text"><Star size={12} fill="currentColor" /></span><span>收藏</span><span className="ml-auto min-w-4 rounded-[6px] bg-muted px-[5px] py-px text-center text-[11px] font-medium text-dim tabular-nums">{favoriteSessions.length}</span></div>
+              <div className="flex min-h-7 w-full cursor-default items-center gap-[7px] mb-[3px] rounded-md px-[9px] py-1 text-left text-[12px] font-medium text-accent-text select-none"><span className="flex-none text-[12px] text-accent-text"><Star size={12} fill="currentColor" /></span><span>收藏</span><span className="ml-auto min-w-4 rounded-[6px] bg-muted px-[5px] py-px text-center text-[12px] font-medium text-dim tabular-nums">{favoriteSessions.length}</span></div>
               <div className="flex flex-col gap-0.5 pb-0.5">{favoriteSessions.map(({ session, project }) => renderSession(session, project))}</div>
             </div>
           ) : null}
 
           {!snapshot.sessionsLoading && filteredProjects.length === 0 && archivedSessions.length === 0 ? (
-            <div className="grid justify-items-center gap-1.5 px-4 py-9 text-center">
-              <span className="mb-0.5 grid h-9 w-9 place-items-center rounded-[8px] border border-line text-ghost"><Folder size={18} /></span>
-              <strong className="text-[12px] font-medium text-secondary">没有找到会话</strong>
-              <p className="m-0 text-[11px] leading-[1.5] text-dim">{query ? '换个关键词试试，或新建一个会话。' : '从「+」新建第一个会话开始。'}</p>
+            <div className="grid justify-items-center gap-2 px-5 py-10 text-center">
+              <span className="mb-1 grid h-10 w-10 place-items-center rounded-[8px] border border-line bg-muted text-dim"><Folder size={18} /></span>
+              <strong className="text-[13px] font-medium text-secondary">{query ? '没有匹配的会话' : '还没有会话'}</strong>
+              <p className="m-0 text-[12px] leading-[1.55] text-dim">{query ? '换个关键词，或清除搜索查看全部。' : '新建一个会话，把第一个任务交给 Pi。'}</p>
+              {query ? null : (
+                <button className="mt-1 rounded-[6px] border-0 bg-transparent px-1 py-0.5 text-[12px] text-accent-text cursor-pointer transition-colors duration-[var(--duration-fast)] hover:text-primary" type="button" onClick={() => void controller.newSession()}>新建会话</button>
+              )}
             </div>
           ) : null}
           {filteredProjects.map((project) => {
@@ -425,7 +428,7 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
             return (
               <div className="mb-3" key={key}>
                 <button
-                  className="flex min-h-7 w-full cursor-pointer items-center gap-[7px] mb-[3px] rounded-md px-[9px] py-1 text-left text-[11px] font-medium text-dim select-none transition-[background-color,color] duration-[var(--duration-fast)] hover:bg-glass-hover hover:text-primary"
+                  className="flex min-h-7 w-full cursor-pointer items-center gap-[7px] mb-[3px] rounded-md px-[9px] py-1 text-left text-[12px] font-medium text-dim select-none transition-[background-color,color] duration-[var(--duration-fast)] hover:bg-glass-hover hover:text-primary"
                   type="button"
                   onClick={() => setCollapsed((current) => {
                     const next = new Set(current);
@@ -435,7 +438,7 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
                 >
                   <span className={`inline-flex w-3 flex-none items-center justify-center text-[12px] leading-none text-secondary transition-transform duration-[var(--duration-fast)]${isCollapsed ? ' -rotate-90' : ''}`} aria-hidden="true"><ChevronRight size={12} /></span>
                   <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap" title={project.path}>{project.displayName || (project.noFolder ? '无文件夹' : basename(project.path || ''))}</span>
-                  <span className="ml-auto min-w-4 rounded-[6px] bg-muted px-[5px] py-px text-center text-[11px] font-medium text-dim tabular-nums">{project.sessions.length}</span>
+                  <span className="ml-auto min-w-4 rounded-[6px] bg-muted px-[5px] py-px text-center text-[12px] font-medium text-dim tabular-nums">{project.sessions.length}</span>
                 </button>
                 <div className={`flex flex-col gap-0.5 pb-0.5${isCollapsed ? ' hidden' : ''}`}>{project.sessions.map((session) => renderSession(session, project))}</div>
               </div>
@@ -443,7 +446,7 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
           })}
           {!query && archivedSessions.length ? (
             <div className="mb-3">
-              <div className="flex min-h-7 w-full cursor-default items-center gap-[7px] mb-[3px] rounded-md px-[9px] py-1 text-left text-[11px] font-medium text-secondary select-none"><span className="flex-none text-[13px] text-dim"><Archive size={12} /></span><span>已归档</span><span className="ml-auto min-w-4 rounded-[6px] bg-muted px-[5px] py-px text-center text-[11px] font-medium text-dim tabular-nums">{archivedSessions.length}</span></div>
+              <div className="flex min-h-7 w-full cursor-default items-center gap-[7px] mb-[3px] rounded-md px-[9px] py-1 text-left text-[12px] font-medium text-secondary select-none"><span className="flex-none text-[13px] text-dim"><Archive size={12} /></span><span>已归档</span><span className="ml-auto min-w-4 rounded-[6px] bg-muted px-[5px] py-px text-center text-[12px] font-medium text-dim tabular-nums">{archivedSessions.length}</span></div>
               <div className="flex flex-col gap-0.5 pb-0.5">{archivedSessions.map(({ session, project }) => renderSession(session, project))}</div>
             </div>
           ) : null}

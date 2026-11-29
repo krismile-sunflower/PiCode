@@ -44,7 +44,7 @@ export class ErrorBoundary extends Component<Props, State> {
           <p className="mb-3.5 text-[13px] text-secondary">
             PiCode 的某个界面组件渲染失败，会话数据没有受影响——重新加载即可继续。
           </p>
-          <pre className="mb-4 max-h-[180px] overflow-auto whitespace-pre-wrap rounded-sm border border-line bg-[var(--code-bg)] px-3 py-2.5 font-mono text-[11px] leading-[1.6] text-[var(--code-fg)]">{error.message || String(error)}</pre>
+          <pre className="mb-4 max-h-[180px] overflow-auto whitespace-pre-wrap rounded-sm border border-line bg-[var(--code-bg)] px-3 py-2.5 font-mono text-[12px] leading-[1.6] text-[var(--code-fg)]">{error.message || String(error)}</pre>
           <div className="flex flex-wrap gap-2">
             <button className="settings-action-btn primary" type="button" onClick={() => window.location.reload()}>
               重新加载

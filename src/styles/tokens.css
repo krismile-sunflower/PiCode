@@ -5,9 +5,14 @@
    no grid texture, no glow. Depth comes from the surface ladder plus a single
    1px divider — never from decoration.
 
-   Variable names are intentionally unchanged from the previous revision so the
-   semantic Tailwind utilities in tailwind.css keep working; only the values
-   and the number of distinct steps changed. */
+   Accent: a true blue (OKLCH hue 258), never violet. It reads as a signal —
+   focus ring, active marker, filled action — and stays out of the chrome.
+   `--accent` is the bright signal colour (never carries white text);
+   `--accent-strong` is the filled-button colour (white label at 4.9:1).
+
+   Variable names are intentionally unchanged so the semantic Tailwind
+   utilities in tailwind.css keep working; only the values and the number of
+   distinct steps changed. */
 :root {
   color-scheme: dark;
   --sidebar-width: 288px;
@@ -18,8 +23,8 @@
 
   /* Background ladder — 3 layers, wide enough to read without borders. */
   --bg-app: #0a0b0e;        /* canvas + sidebar + body, one plane */
-  --bg-surface: #111318;    /* panels, cards, inputs */
-  --bg-overlay: #181a20;    /* dropdowns, dialogs, command palette */
+  --bg-surface: #12141a;    /* panels, cards, inputs */
+  --bg-overlay: #191c23;    /* dropdowns, dialogs, command palette */
   --bg-solid: var(--bg-app);
   --bg-canvas: var(--bg-app);
   --bg-sidebar: var(--bg-app);
@@ -32,31 +37,32 @@
      renders flat instead of translucent. Hover fills stay real. */
   --bg-glass: transparent;
   --bg-glass-hover: rgba(255, 255, 255, 0.055);
-  --bg-glass-active: rgba(123, 135, 240, 0.14);
+  --bg-glass-active: rgba(91, 158, 255, 0.14);
   --bg-glass-strong: rgba(255, 255, 255, 0.06);
   --header-bg: var(--bg-app);
   --sidebar-bg-mobile: var(--bg-app);
 
-  /* Text ladder — brightened one step for legibility on the darker plane. */
+  /* Text ladder. Secondary and dim both clear 4.5:1 on every surface; ghost is
+     reserved for disabled and decorative marks. */
   --text-primary: #f7f8f8;
-  --text-secondary: #b0b7c4;
-  --text-dim: #7e8798;
-  --text-ghost: #545c6a;
+  --text-secondary: #b7becb;
+  --text-dim: #8b93a3;
+  --text-ghost: #5f6878;
 
-  /* Accent: indigo family, deepened. Allowed in four places only —
-     primary button, active nav indicator, focus ring, links. */
-  --accent: #7b87f0;
-  --accent-hover: #8f9aff;
-  --accent-strong: #5f6ad8;
-  --accent-text: #a8b1ff;
-  --accent-subtle: rgba(123, 135, 240, 0.12);
+  /* Accent: true blue, four roles — filled action, bright signal, link text,
+     focus tint. Never used as a large ground. */
+  --accent: #5b9eff;
+  --accent-hover: #3273d2;
+  --accent-strong: #2d6fcd;
+  --accent-text: #8ec6ff;
+  --accent-subtle: rgba(91, 158, 255, 0.12);
   --accent-glow: rgba(0, 0, 0, 0);
 
   /* Neutralized so user messages read as a plain surface, not a colored bubble. */
   --user-bubble: #1a1c22;
   --user-bubble-text: #f7f8f8;
-  --tool-accent: #9aa3f5;
-  --tool-accent-text: #aab3ff;
+  --tool-accent: #8fb0d6;
+  --tool-accent-text: #b3c9e2;
   --tool-bg: rgba(255, 255, 255, 0.028);
   --thinking-accent: #8b93a5;
   --thinking-accent-text: #a6adbc;
@@ -64,9 +70,9 @@
 
   /* Borders: `divider` separates structure, `border` outlines controls. */
   --divider: rgba(255, 255, 255, 0.06);
-  --border: rgba(255, 255, 255, 0.08);
-  --border-hover: rgba(255, 255, 255, 0.14);
-  --border-bright: rgba(255, 255, 255, 0.22);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-hover: rgba(255, 255, 255, 0.16);
+  --border-bright: rgba(255, 255, 255, 0.24);
 
   --success: #3fbf8f;
   --warning: #e0aa4e;
@@ -86,13 +92,14 @@
   --radius-lg: 12px;
   --radius-pill: 999px;
 
-  /* Type scale: 11 meta / 12 secondary / 13 body+UI / 15 section / 22 page.
-     Weights are 400 and 500 only. */
-  --font-size-meta: 11px;
-  --font-size-secondary: 12px;
-  --font-size-body: 13px;
-  --font-size-section: 15px;
-  --font-size-page: 22px;
+  /* Type scale: 12 meta / 13 secondary / 14 body+UI / 16 section / 26 page,
+     with one display step for the empty-state opener. Weights: 400 and 500. */
+  --font-size-meta: 12px;
+  --font-size-secondary: 13px;
+  --font-size-body: 14px;
+  --font-size-section: 16px;
+  --font-size-page: 26px;
+  --font-size-display: 30px;
   --font-weight-regular: 400;
   --font-weight-medium: 500;
 
@@ -130,46 +137,50 @@
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --bg-app: #fbfbfa;
+  /* A paper-toned canvas against white panels: the surface ladder stays
+     readable instead of collapsing into one white sheet. */
+  --bg-app: #f7f7f4;
   --bg-surface: #ffffff;
   --bg-overlay: #ffffff;
-  --bg-muted: #f2f2f0;
+  --bg-muted: #efefea;
 
   --bg-glass: transparent;
   --bg-glass-hover: rgba(17, 24, 39, 0.05);
-  --bg-glass-active: rgba(89, 104, 215, 0.1);
+  --bg-glass-active: rgba(47, 108, 196, 0.1);
   --bg-glass-strong: rgba(17, 24, 39, 0.05);
   --header-bg: var(--bg-app);
   --sidebar-bg-mobile: var(--bg-app);
 
   --text-primary: #16181d;
-  --text-secondary: #5b6273;
-  --text-dim: #858c9c;
-  --text-ghost: #b6bcc7;
+  --text-secondary: #4f5666;
+  --text-dim: #646b7c;
+  --text-ghost: #9aa1b0;
 
-  --accent: #5968d7;
-  --accent-hover: #4a59c8;
-  --accent-strong: #4655ba;
-  --accent-text: #4655ba;
-  --accent-subtle: rgba(89, 104, 215, 0.1);
+  --accent: #2f6cc4;
+  --accent-hover: #245cae;
+  --accent-strong: #1d57a8;
+  --accent-text: #1a53a3;
+  --accent-subtle: rgba(47, 108, 196, 0.1);
   --accent-glow: rgba(0, 0, 0, 0);
 
-  --user-bubble: #f2f2f0;
+  --user-bubble: #efefea;
   --user-bubble-text: #16181d;
   --tool-bg: rgba(17, 24, 39, 0.025);
   --thinking-bg: transparent;
+  --tool-accent: #5a7391;
+  --tool-accent-text: #3f5b7d;
 
-  --divider: rgba(24, 29, 40, 0.07);
-  --border: rgba(24, 29, 40, 0.1);
-  --border-hover: rgba(24, 29, 40, 0.18);
-  --border-bright: rgba(24, 29, 40, 0.28);
+  --divider: rgba(24, 29, 40, 0.08);
+  --border: rgba(24, 29, 40, 0.13);
+  --border-hover: rgba(24, 29, 40, 0.22);
+  --border-bright: rgba(24, 29, 40, 0.32);
 
   --shadow-sm: 0 0 0 0 transparent;
   --shadow-md: 0 8px 24px rgba(24, 29, 40, 0.1);
   --shadow-lg: 0 16px 48px rgba(24, 29, 40, 0.14);
   --shadow-inset: 0 0 0 0 transparent;
 
-  --code-bg: #f4f4f1;
+  --code-bg: #f6f6f2;
   --code-fg: #2b303c;
   --code-chrome-bg: rgba(17, 24, 39, 0.04);
   --code-chrome-border: rgba(17, 24, 39, 0.09);

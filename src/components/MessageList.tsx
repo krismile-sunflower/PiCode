@@ -18,6 +18,7 @@ import {
   ChevronRight,
   CircleAlert,
   Copy,
+  FileDiff,
   GitBranch,
   ListTodo,
   PenLine,
@@ -51,7 +52,7 @@ function ThinkingBlock({ content, streaming }: { content: string; streaming?: bo
   const [expanded, setExpanded] = useState(Boolean(streaming));
   if (!content) return null;
   return (
-    <div className={`thinking-block w-auto max-w-full my-0.5 mb-[5px] mt-0.5 overflow-visible text-[12px] text-secondary${streaming ? ' streaming-thinking' : ''}`}>
+    <div className={`thinking-block w-auto max-w-full mt-0.5 mb-2 overflow-visible text-[12px] text-secondary${streaming ? ' streaming-thinking' : ''}`}>
       <button
         type="button"
         className={`inline-flex min-h-[26px] items-center gap-1.5 rounded-lg border bg-muted px-2 py-[3px] text-secondary cursor-pointer select-none transition-[color,background-color,border-color] duration-[var(--duration-fast)] hover:border-line-hover hover:bg-elevated hover:text-primary${expanded ? '' : ''}`}
@@ -60,7 +61,7 @@ function ThinkingBlock({ content, streaming }: { content: string; streaming?: bo
         <span className={`inline-flex text-dim transition-transform duration-[var(--duration-fast)] ease-[var(--ease)]${expanded ? ' rotate-90' : ''}`}>
           <ChevronRight size={9} aria-hidden="true" />
         </span>
-        <span className="inline-flex items-center gap-[5px] text-[11px] font-medium">
+        <span className="inline-flex items-center gap-[5px] text-[12px] font-medium">
           <Brain size={12} /> 思考过程
         </span>
       </button>
@@ -74,21 +75,21 @@ function Welcome() {
     {
       id: 'explore',
       title: '理解这个项目',
-      description: '快速梳理结构、技术栈与运行方式。',
+      description: '摸清结构、技术栈与运行方式。',
       prompt: '帮我快速了解这个项目的结构、技术栈和运行方式。',
       icon: Telescope,
     },
     {
       id: 'plan',
       title: '规划一次改动',
-      description: '先确认影响范围，再拆分可执行步骤。',
+      description: '先划影响范围，再拆成步骤。',
       prompt: '我想实现一个功能，请先分析影响范围并给出计划。',
       icon: ListTodo,
     },
     {
       id: 'debug',
       title: '排查一个问题',
-      description: '描述现象，Pi 会协助定位原因与修复方向。',
+      description: '描述现象，定位原因与修复方向。',
       prompt: '我遇到了一个问题，请帮助我定位原因并提出修复方案。',
       icon: Bug,
     },
@@ -99,26 +100,34 @@ function Welcome() {
   };
 
   return (
-    <section className="relative grid min-h-0 flex-1 place-items-center overflow-hidden px-6 py-6 max-compact:min-h-[calc(100%_-_28px)] max-compact:px-6" aria-label="开始新会话">
-      <div className="relative z-[1] w-[min(100%,720px)]">
-        <h1 className="m-0 text-center text-[22px] font-medium leading-[1.35] text-primary">把想法变成下一步行动。</h1>
-        <div className="mt-7 flex flex-wrap justify-center gap-2" aria-label="常用起点">
+    <section className="relative grid min-h-0 flex-1 place-items-center overflow-auto px-6 py-10" aria-label="开始新会话">
+      <div className="relative z-[1] w-[min(100%,var(--composer-max-width))]">
+        <h1 className="m-0 text-center text-[30px] font-medium leading-[1.3] text-primary max-compact:text-[25px]">把想法变成下一步行动。</h1>
+        <p className="mx-auto mt-3 max-w-[520px] text-center text-[14px] leading-[1.65] text-secondary">
+          PiCode 在你的仓库里读代码、改文件、跑命令；每处改动都等你确认。
+        </p>
+        <div className="mt-8 grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2.5 max-narrow:grid-cols-1 max-narrow:gap-2" aria-label="常用起点">
           {starters.map((starter) => (
             <button
-              className="group inline-flex min-h-[34px] items-center gap-[7px] rounded-lg border border-line bg-muted px-[13px] text-[12px] text-secondary cursor-pointer transition-[border-color,background-color,color] duration-[var(--duration-fast)] hover:border-line-hover hover:bg-elevated hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="group flex min-h-[104px] flex-col items-start gap-2 rounded-[12px] border border-line bg-panel px-3.5 py-3.5 text-left cursor-pointer transition-[border-color,background-color,transform] duration-[var(--duration-fast)] hover:-translate-y-0.5 hover:border-line-hover hover:bg-elevated active:translate-y-0 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-narrow:min-h-0 max-narrow:flex-row max-narrow:items-center max-narrow:gap-3"
               key={starter.id}
               type="button"
               title={starter.description}
               onClick={() => prefillComposer(starter.prompt)}
             >
-              <starter.icon size={13} className="flex-none text-dim transition-colors duration-[var(--duration-fast)] group-hover:text-secondary" aria-hidden="true" />
-              {starter.title}
+              <span className="grid h-7 w-7 flex-none place-items-center rounded-[8px] border border-line bg-panel text-dim transition-colors duration-[var(--duration-fast)] group-hover:border-[color-mix(in_srgb,var(--accent)_38%,var(--border))] group-hover:text-accent-text" aria-hidden="true">
+                <starter.icon size={14} />
+              </span>
+              <span className="flex min-w-0 flex-col gap-1">
+                <strong className="text-[13px] font-medium leading-[1.35] text-primary">{starter.title}</strong>
+                <span className="min-h-[36px] text-[12px] leading-[1.5] text-dim transition-colors duration-[var(--duration-fast)] group-hover:text-secondary max-narrow:min-h-0">{starter.description}</span>
+              </span>
             </button>
           ))}
         </div>
-        <div className="mt-6 flex justify-center text-[11px] text-dim">
+        <div className="mt-6 flex justify-center text-[12px] text-dim">
           <button
-            className="inline-flex items-center gap-2 border-0 bg-transparent text-inherit [font:inherit] cursor-pointer transition-colors duration-[var(--duration-fast)] hover:text-secondary"
+            className="inline-flex items-center gap-2 border-0 bg-transparent text-inherit [font:inherit] cursor-pointer transition-colors duration-[var(--duration-fast)] hover:text-primary"
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('pi-studio:show-shortcuts'))}
           >
@@ -139,7 +148,7 @@ function ErrorMessage({ message, onDelete }: { message: RenderedMessage; onDelet
         <span className="grid h-[22px] w-[22px] place-items-center rounded-[6px] bg-[color-mix(in_srgb,var(--error)_14%,transparent)] text-error" aria-hidden="true"><CircleAlert size={14} /></span>
         <div className="min-w-0">
           <strong className="block text-[12px] font-medium text-error">操作失败</strong>
-          <p className="mt-0.5 mb-0 text-[11px] leading-[1.55] text-secondary">{message.content}</p>
+          <p className="mt-0.5 mb-0 text-[12px] leading-[1.55] text-secondary">{message.content}</p>
         </div>
       </div>
       {canDelete ? (
@@ -162,6 +171,8 @@ function MessageItem({
   message,
   editable,
   regenerable,
+  turnStart,
+  onOpenChanges,
   onDelete,
   onEdit,
   onFork,
@@ -170,6 +181,10 @@ function MessageItem({
 }: {
   message: RenderedMessage;
   regenerable?: boolean;
+  /** First message of a new user turn: gets the turn's top spacing. */
+  turnStart?: boolean;
+  /** Set on the closing message of a turn that changed files. */
+  onOpenChanges?(): void;
   onRegenerate?(): void;
   onFork?(entryId: string): void;
   editable?: boolean;
@@ -195,8 +210,8 @@ function MessageItem({
     (message.role === 'assistant' || message.role === 'user'),
   );
   return (
-    <div ref={onElementRef} data-role={message.role} data-message-id={message.id} className={`group relative mb-0.5 flex w-full max-w-full min-w-0 shrink-0 flex-col items-start${message.role === 'user' ? ' w-auto max-w-[min(78%,680px)] max-compact:max-w-[88%] items-end self-end' : ' self-start'}${message.history ? '' : ' animate-[messageEnter_var(--duration-fast)_var(--ease)]'}`}>
-      <div className={`message-content max-w-full min-w-0 text-[13px] leading-[1.72] text-primary [overflow-wrap:anywhere] break-words${message.role === 'user' ? ' rounded-[12px_12px_3px_12px] border border-[color-mix(in_srgb,var(--accent)_26%,transparent)] bg-user-bubble px-3.5 py-2.5 font-medium whitespace-pre-wrap text-user-bubble-text shadow-[0_8px_20px_rgba(3,5,12,0.12)]' : ' w-full max-w-none pr-2'}${message.streaming ? ' streaming' : ''}`}>
+    <div ref={onElementRef} data-role={message.role} data-message-id={message.id} className={`group relative mb-0.5 flex w-full max-w-full min-w-0 shrink-0 flex-col items-start${turnStart ? ' mt-5 max-compact:mt-4' : ''}${message.role === 'user' ? ' w-auto max-w-[min(78%,680px)] max-compact:max-w-[88%] items-end self-end' : ' self-start'}${message.history ? '' : ' animate-[messageEnter_var(--duration-fast)_var(--ease)]'}`}>
+      <div className={`message-content max-w-full min-w-0 text-[14px] leading-[1.75] text-primary [overflow-wrap:anywhere] break-words${message.role === 'user' ? ' rounded-[12px_12px_3px_12px] border border-[color-mix(in_srgb,var(--accent)_26%,transparent)] bg-user-bubble px-3.5 py-2.5 font-medium whitespace-pre-wrap text-user-bubble-text shadow-[0_8px_20px_rgba(3,5,12,0.12)]' : ' w-full max-w-none pr-2'}${message.streaming ? ' streaming' : ''}`}>
         {message.role === 'assistant' && message.thinking ? (
           <ThinkingBlock content={message.thinking} streaming={message.streaming} />
         ) : null}
@@ -218,8 +233,14 @@ function MessageItem({
           <span className={message.streaming ? 'streaming-text' : undefined}>{message.content}</span>
         )}
       </div>
-      {canCopy || canDelete || canEdit || canRegenerate || canFork ? (
-        <div className={`mt-px inline-flex items-center gap-0.5 opacity-0 pointer-events-none transition-opacity duration-[var(--duration-fast)] group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto max-compact:opacity-70 max-compact:pointer-events-auto! ${message.role === 'user' ? 'self-end' : ''}`}>
+      {canCopy || canDelete || canEdit || canRegenerate || canFork || onOpenChanges ? (
+        <div className={`mt-1.5 inline-flex items-center gap-1 transition-opacity duration-[var(--duration-fast)] group-hover:opacity-100 group-focus-within:opacity-100 ${
+          // A finished turn keeps its row faintly visible: copy and "review this
+          // turn" are the two things people reach for without hovering first.
+          message.role === 'assistant' && (canRegenerate || onOpenChanges)
+            ? 'opacity-70 pointer-events-auto group-hover:pointer-events-auto'
+            : 'opacity-0 pointer-events-none group-hover:pointer-events-auto max-compact:opacity-70 max-compact:pointer-events-auto!'
+        } ${message.role === 'user' ? 'self-end' : ''}`}>
           {canCopy ? <CopyMessageButton text={message.content} /> : null}
           {canFork ? (
             <button
@@ -267,9 +288,20 @@ function MessageItem({
               <Trash2 size={12} />
             </button>
           ) : null}
+          {onOpenChanges ? (
+            <button
+              className="ml-1.5 inline-flex h-[22px] items-center gap-1.5 rounded-[6px] border border-line bg-panel px-2 text-[12px] font-medium text-secondary cursor-pointer transition-[color,background-color,border-color] duration-[var(--duration-fast)] hover:border-line-hover hover:bg-elevated hover:text-primary"
+              type="button"
+              onClick={onOpenChanges}
+              title="打开变更审阅，只看这一轮改动"
+            >
+              <FileDiff size={12} aria-hidden="true" />
+              审阅本轮改动
+            </button>
+          ) : null}
         </div>
       ) : null}
-      {hasUsage ? <span className="mt-1.5 block font-mono text-[11px] leading-[1.35] whitespace-nowrap text-dim tabular-nums">{usageText(message.usage)}</span> : null}
+      {hasUsage ? <span className="mt-1.5 block font-mono text-[12px] leading-[1.35] whitespace-nowrap text-dim tabular-nums">{usageText(message.usage)}</span> : null}
     </div>
   );
 }
@@ -372,28 +404,28 @@ function SubagentChildRow({ child }: { child: SubagentChild }) {
         }}
       >
         <span className={`h-1.5 w-1.5 flex-none rounded-full${child.status === 'running' ? ' bg-accent animate-[workbenchPulse_1.4s_ease-in-out_infinite]' : child.status === 'completed' ? ' bg-success' : child.status === 'failed' ? ' bg-error' : child.status === 'detached' ? ' bg-warning' : ' bg-ghost'}`} aria-hidden="true" />
-        <span className="font-mono text-[11px] leading-[1.4] font-medium text-primary">{child.agent}</span>
-        {child.phase ? <span className="rounded-full border border-line px-1.5 py-px text-[11px] text-dim">{child.phase}</span> : null}
-        <span className="ml-auto flex-none text-[11px] text-dim">{subagentStatusLabel(child.status)}</span>
+        <span className="font-mono text-[12px] leading-[1.4] font-medium text-primary">{child.agent}</span>
+        {child.phase ? <span className="rounded-full border border-line px-1.5 py-px text-[12px] text-dim">{child.phase}</span> : null}
+        <span className="ml-auto flex-none text-[12px] text-dim">{subagentStatusLabel(child.status)}</span>
       </div>
-      {child.task ? <div className="mt-1 overflow-hidden text-[11px] leading-[1.55] text-secondary line-clamp-2">{child.task}</div> : null}
+      {child.task ? <div className="mt-1 overflow-hidden text-[12px] leading-[1.55] text-secondary line-clamp-2">{child.task}</div> : null}
       {child.status === 'running' && child.currentTool ? (
-        <div className="mt-[5px] flex items-center gap-1.5 font-mono text-[11px] leading-[1.5] text-accent-text">
+        <div className="mt-[5px] flex items-center gap-1.5 font-mono text-[12px] leading-[1.5] text-accent-text">
           <span className="h-[5px] w-[5px] flex-none rounded-full bg-accent animate-[workbenchPulse_1.4s_ease-in-out_infinite]" aria-hidden="true" />
           {child.currentTool}
           {child.currentToolArgs ? <em className="min-w-0 overflow-hidden text-dim not-italic text-ellipsis whitespace-nowrap">{child.currentToolArgs}</em> : null}
         </div>
       ) : null}
-      {metrics.length ? <div className="mt-[5px] text-[11px] text-dim">{metrics.join(' · ')}</div> : null}
-      {child.error ? <div className="mt-[5px] text-[11px] leading-[1.5] text-error break-words">{child.error}</div> : null}
+      {metrics.length ? <div className="mt-[5px] text-[12px] text-dim">{metrics.join(' · ')}</div> : null}
+      {child.error ? <div className="mt-[5px] text-[12px] leading-[1.5] text-error break-words">{child.error}</div> : null}
       {open ? (
         <div className="mt-2 border-t border-line pt-2">
           {child.recentTools.length ? (
-            <ul className="mb-[7px] m-0 list-disc pl-3.5 font-mono text-[11px] leading-[1.7] text-dim">
+            <ul className="mb-[7px] m-0 list-disc pl-3.5 font-mono text-[12px] leading-[1.7] text-dim">
               {child.recentTools.slice(-8).map((entry, index) => <li key={`${entry}-${index}`}>{entry}</li>)}
             </ul>
           ) : null}
-          {child.output ? <div className="max-h-[240px] overflow-auto text-[11px] leading-[1.6] text-secondary whitespace-pre-wrap break-words">{child.output}</div> : null}
+          {child.output ? <div className="max-h-[240px] overflow-auto text-[12px] leading-[1.6] text-secondary whitespace-pre-wrap break-words">{child.output}</div> : null}
         </div>
       ) : null}
     </div>
@@ -444,15 +476,15 @@ function SubagentCard({ tool }: { tool: ToolExecution }) {
             <ChevronRight size={9} aria-hidden="true" />
           </span>
           <Brain size={13} className="flex-none text-accent-text" />
-          <span className="flex-none font-mono text-[11px] leading-[1.4] font-medium text-accent-text">子代理</span>
-          <span className="flex-none text-[11px] text-secondary">{subagentModeLabel(run)}</span>
-          {run.async ? <span className="flex-none rounded-full border border-line px-1.5 py-px text-[11px] text-dim">后台</span> : null}
-          {run.timedOut ? <span className="flex-none rounded-full border border-[color-mix(in_srgb,var(--warning)_32%,var(--border))] px-1.5 py-px text-[11px] text-warning">超时</span> : null}
-          {run.stopped ? <span className="flex-none rounded-full border border-[color-mix(in_srgb,var(--warning)_32%,var(--border))] px-1.5 py-px text-[11px] text-warning">已停止</span> : null}
+          <span className="flex-none font-mono text-[12px] leading-[1.4] font-medium text-accent-text">子代理</span>
+          <span className="flex-none text-[12px] text-secondary">{subagentModeLabel(run)}</span>
+          {run.async ? <span className="flex-none rounded-full border border-line px-1.5 py-px text-[12px] text-dim">后台</span> : null}
+          {run.timedOut ? <span className="flex-none rounded-full border border-[color-mix(in_srgb,var(--warning)_32%,var(--border))] px-1.5 py-px text-[12px] text-warning">超时</span> : null}
+          {run.stopped ? <span className="flex-none rounded-full border border-[color-mix(in_srgb,var(--warning)_32%,var(--border))] px-1.5 py-px text-[12px] text-warning">已停止</span> : null}
         </span>
         <span className="flex min-w-0 items-center gap-[7px]">
-          {summary.length ? <span className="overflow-hidden text-[11px] text-dim text-ellipsis whitespace-nowrap">{summary.join(' · ')}</span> : null}
-          <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] whitespace-nowrap ${tool.status === 'streaming' ? 'border-accent-subtle text-accent-text' : tool.status === 'complete' ? 'border-[color-mix(in_srgb,var(--success)_25%,var(--border))] text-success' : tool.status === 'error' ? 'border-[color-mix(in_srgb,var(--error)_25%,var(--border))] text-error' : 'border-line text-dim'}`}>
+          {summary.length ? <span className="overflow-hidden text-[12px] text-dim text-ellipsis whitespace-nowrap">{summary.join(' · ')}</span> : null}
+          <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[12px] whitespace-nowrap ${tool.status === 'streaming' ? 'border-accent-subtle text-accent-text' : tool.status === 'complete' ? 'border-[color-mix(in_srgb,var(--success)_25%,var(--border))] text-success' : tool.status === 'error' ? 'border-[color-mix(in_srgb,var(--error)_25%,var(--border))] text-error' : 'border-line text-dim'}`}>
             {{ pending: '等待中', streaming: '执行中', complete: '已完成', error: '失败' }[tool.status]}
           </span>
         </span>
@@ -463,8 +495,8 @@ function SubagentCard({ tool }: { tool: ToolExecution }) {
             {run.children.map((child) => <SubagentChildRow key={`${child.index}-${child.agent}`} child={child} />)}
           </div>
         ) : null}
-        {!run.live && running ? <div className="px-[11px] py-[9px] text-[11px] text-dim">正在启动子代理…</div> : null}
-        {run.asyncId ? <div className="px-[11px] py-[9px] text-[11px] text-dim">后台运行 ID：<code className="font-mono text-[11px] leading-[1.5]">{run.asyncId}</code></div> : null}
+        {!run.live && running ? <div className="px-[11px] py-[9px] text-[12px] text-dim">正在启动子代理…</div> : null}
+        {run.asyncId ? <div className="px-[11px] py-[9px] text-[12px] text-dim">后台运行 ID：<code className="font-mono text-[12px] leading-[1.5]">{run.asyncId}</code></div> : null}
         {/* Show the raw result unless every child already carries its own output (live runs). */}
         {tool.output && !run.children.some((child) => child.output) ? <ToolOutput output={tool.output} /> : null}
       </div>
@@ -506,7 +538,7 @@ function ToolCard({ tool }: { tool: ToolExecution }) {
     const oldText = String(tool.args.oldText || tool.args.old_text || '');
     const newText = String(tool.args.newText || tool.args.new_text || '');
     return (
-      <div className="overflow-x-auto py-[7px] font-mono text-[11px] leading-[1.55]">
+      <div className="overflow-x-auto py-[7px] font-mono text-[12px] leading-[1.55]">
         {oldText.split('\n').map((line, index) => (
           <div className="min-h-[18px] bg-[rgba(255,107,122,0.08)] px-2.5 text-[color-mix(in_srgb,var(--error)_80%,var(--text-primary))] whitespace-pre-wrap" key={`old-${index}`}>- {line}</div>
         ))}
@@ -535,9 +567,9 @@ function ToolCard({ tool }: { tool: ToolExecution }) {
           <span className={`inline-flex text-ghost transition-transform duration-[var(--duration-fast)]${expanded ? ' rotate-90' : ''}`}>
             <ChevronRight size={9} aria-hidden="true" />
           </span>
-          <span className="flex-none font-mono text-[11px] leading-[1.4] font-medium text-tool-accent-text">{tool.toolName}</span>
+          <span className="flex-none font-mono text-[12px] leading-[1.4] font-medium text-tool-accent-text">{tool.toolName}</span>
           {argumentPreview(tool.args) ? (
-            <span className="overflow-hidden font-mono text-[11px] leading-[1.4] text-dim text-ellipsis whitespace-nowrap max-compact:max-w-[36vw]">{argumentPreview(tool.args)}</span>
+            <span className="overflow-hidden font-mono text-[12px] leading-[1.4] text-dim text-ellipsis whitespace-nowrap max-compact:max-w-[36vw]">{argumentPreview(tool.args)}</span>
           ) : null}
         </span>
         <span className="flex min-w-0 items-center gap-[7px]">
@@ -553,16 +585,16 @@ function ToolCard({ tool }: { tool: ToolExecution }) {
           >
             <Copy size={13} />
           </button>
-          <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] whitespace-nowrap ${tool.status === 'streaming' ? 'border-accent-subtle text-accent-text' : tool.status === 'complete' ? 'border-[color-mix(in_srgb,var(--success)_25%,var(--border))] text-success' : tool.status === 'error' ? 'border-[color-mix(in_srgb,var(--error)_25%,var(--border))] text-error' : 'border-line text-dim'}`}>{statusLabel}</span>
+          <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[12px] whitespace-nowrap ${tool.status === 'streaming' ? 'border-accent-subtle text-accent-text' : tool.status === 'complete' ? 'border-[color-mix(in_srgb,var(--success)_25%,var(--border))] text-success' : tool.status === 'error' ? 'border-[color-mix(in_srgb,var(--error)_25%,var(--border))] text-error' : 'border-line text-dim'}`}>{statusLabel}</span>
         </span>
       </div>
       <div data-expanded={expanded} className={`${expanded ? 'block' : 'hidden'} border-t border-line`}>
         {diff}
         {terminalTool && command ? (
-          <div className="grid grid-cols-[12px_minmax(0,1fr)] gap-[5px] border-b border-line px-[11px] py-[9px] font-mono text-[11px] leading-[1.5] text-accent-text"><span>$</span><code className="overflow-x-auto text-secondary whitespace-pre-wrap break-words">{command}</code></div>
+          <div className="grid grid-cols-[12px_minmax(0,1fr)] gap-[5px] border-b border-line px-[11px] py-[9px] font-mono text-[12px] leading-[1.5] text-accent-text"><span>$</span><code className="overflow-x-auto text-secondary whitespace-pre-wrap break-words">{command}</code></div>
         ) : null}
         {!isEdit && !terminalTool && Object.keys(tool.args).length ? (
-          <div className="m-0 border-b border-line px-[11px] py-2.5 overflow-auto font-mono text-[11px] leading-[1.55] text-dim whitespace-pre-wrap break-words">{JSON.stringify(tool.args, null, 2)}</div>
+          <div className="m-0 border-b border-line px-[11px] py-2.5 overflow-auto font-mono text-[12px] leading-[1.55] text-dim whitespace-pre-wrap break-words">{JSON.stringify(tool.args, null, 2)}</div>
         ) : null}
         <ToolOutput output={tool.output} terminal={terminalTool} />
       </div>
@@ -614,12 +646,12 @@ function ToolGroupCard({ items }: { items: readonly Extract<TimelineItem, { kind
             <ChevronRight size={9} aria-hidden="true" />
           </span>
           <Terminal size={13} className="flex-none text-accent-text" />
-          <span className="flex-none font-mono text-[11px] leading-[1.4] font-medium text-accent-text">{title}</span>
-          {metrics.summary.length ? <span className="overflow-hidden text-[11px] text-dim text-ellipsis whitespace-nowrap">{metrics.summary.join(' · ')}</span> : null}
+          <span className="flex-none font-mono text-[12px] leading-[1.4] font-medium text-accent-text">{title}</span>
+          {metrics.summary.length ? <span className="overflow-hidden text-[12px] text-dim text-ellipsis whitespace-nowrap">{metrics.summary.join(' · ')}</span> : null}
         </span>
-        <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] whitespace-nowrap ${metrics.busy ? 'border-accent-subtle text-accent-text' : metrics.failed ? 'border-[color-mix(in_srgb,var(--error)_25%,var(--border))] text-error' : 'border-[color-mix(in_srgb,var(--success)_25%,var(--border))] text-success'}`}>
+        <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[12px] whitespace-nowrap ${metrics.busy ? 'border-accent-subtle text-accent-text' : metrics.failed ? 'border-[color-mix(in_srgb,var(--error)_25%,var(--border))] text-error' : 'border-[color-mix(in_srgb,var(--success)_25%,var(--border))] text-success'}`}>
           {metrics.busy ? <span className="h-[5px] w-[5px] flex-none rounded-full bg-accent animate-[workbenchPulse_1.4s_ease-in-out_infinite]" aria-hidden="true" /> : null}
-          {metrics.busy ? '执行中' : metrics.failed ? `${metrics.failed} 条失败` : '完成'}
+          {metrics.busy ? '执行中' : metrics.failed ? `${metrics.failed} 条失败` : '已完成'}
         </span>
       </div>
       <div data-expanded={open} className={`${open ? 'block' : 'hidden'} border-t border-line`}>
@@ -648,10 +680,10 @@ function ToolOutput({ output, terminal = false }: { output: string; terminal?: b
   if (!oversized || full) {
     return (
       <div className="min-w-0">
-        <div className={`${output ? '' : 'hidden'} m-0 px-[11px] py-2.5 overflow-auto font-mono text-[11px] leading-[1.55] text-secondary whitespace-pre-wrap break-words${terminal ? ' max-h-[220px]' : ''}`}>{output}</div>
+        <div className={`${output ? '' : 'hidden'} m-0 px-[11px] py-2.5 overflow-auto font-mono text-[12px] leading-[1.55] text-secondary whitespace-pre-wrap break-words${terminal ? ' max-h-[220px]' : ''}`}>{output}</div>
         {oversized ? (
           <div className="flex gap-2 border-t border-line px-2.5 py-1.5">
-            <button className="rounded-[var(--radius-pill)] border border-line px-[9px] py-0.5 text-[11px] text-secondary hover:border-accent hover:text-accent-text" type="button" onClick={() => setFull(false)}>收起（共 {lines.length} 行）</button>
+            <button className="rounded-[var(--radius-pill)] border border-line px-[9px] py-0.5 text-[12px] text-secondary hover:border-accent hover:text-accent-text" type="button" onClick={() => setFull(false)}>收起（共 {lines.length} 行）</button>
           </div>
         ) : null}
       </div>
@@ -661,13 +693,13 @@ function ToolOutput({ output, terminal = false }: { output: string; terminal?: b
   const visible = lines.slice(-OUTPUT_LINE_LIMIT).join('\n').slice(-OUTPUT_CHAR_LIMIT);
   return (
     <div className="min-w-0">
-      <div className="border-b border-line px-2.5 py-1 text-[11px] text-dim">
+      <div className="border-b border-line px-2.5 py-1 text-[12px] text-dim">
         已省略前 {Math.max(0, lines.length - OUTPUT_LINE_LIMIT)} 行，显示最后 {Math.min(lines.length, OUTPUT_LINE_LIMIT)} 行
       </div>
-      <div className="m-0 px-[11px] py-2.5 overflow-auto font-mono text-[11px] leading-[1.55] text-secondary whitespace-pre-wrap break-words">{visible}</div>
+      <div className="m-0 px-[11px] py-2.5 overflow-auto font-mono text-[12px] leading-[1.55] text-secondary whitespace-pre-wrap break-words">{visible}</div>
       <div className="flex gap-2 border-t border-line px-2.5 py-1.5">
-        <button className="rounded-[var(--radius-pill)] border border-line px-[9px] py-0.5 text-[11px] text-secondary hover:border-accent hover:text-accent-text" type="button" onClick={() => setFull(true)}>显示全部（{lines.length} 行）</button>
-        <button className="rounded-[var(--radius-pill)] border border-line px-[9px] py-0.5 text-[11px] text-secondary hover:border-accent hover:text-accent-text" type="button" onClick={() => void navigator.clipboard.writeText(output)}>复制全部</button>
+        <button className="rounded-[var(--radius-pill)] border border-line px-[9px] py-0.5 text-[12px] text-secondary hover:border-accent hover:text-accent-text" type="button" onClick={() => setFull(true)}>显示全部（{lines.length} 行）</button>
+        <button className="rounded-[var(--radius-pill)] border border-line px-[9px] py-0.5 text-[12px] text-secondary hover:border-accent hover:text-accent-text" type="button" onClick={() => void navigator.clipboard.writeText(output)}>复制全部</button>
       </div>
     </div>
   );
@@ -764,15 +796,15 @@ function PermissionRequestCard({
       <div className="min-w-0">
         <div className="flex items-start justify-between gap-3 max-compact:gap-2">
           <div>
-            <span className="mb-[3px] block text-[11px] font-medium text-warning">需要你的确认</span>
-            <h3 className="m-0 text-[13px] font-medium leading-[1.4] text-primary">允许 Pi {action}？</h3>
+            <span className="mb-1 block text-[12px] font-medium text-warning">需要你的确认</span>
+            <h3 className="m-0 text-[15px] font-medium leading-[1.35] text-primary">允许 Pi {action}？</h3>
           </div>
-          <span className={`mt-px inline-flex flex-none items-center gap-[5px] rounded-full border border-line px-[7px] py-[3px] text-[11px] whitespace-nowrap max-compact:hidden ${secondsLeft <= 30 ? 'border-transparent text-error! [&>span]:bg-error!' : 'text-dim'}`}>
+          <span className={`mt-px inline-flex flex-none items-center gap-[5px] rounded-full border border-line px-[7px] py-[3px] text-[12px] whitespace-nowrap max-compact:hidden ${secondsLeft <= 30 ? 'border-transparent text-error! [&>span]:bg-error!' : 'text-dim'}`}>
             <span className="h-[5px] w-[5px] rounded-full bg-warning shadow-[0_0_0_3px_color-mix(in_srgb,var(--warning)_13%,transparent)]" />{responding ? '已提交' : `${formatCountdown(secondsLeft)} 后自动拒绝`}
           </span>
         </div>
-        {detail ? <pre className="mt-2.5 max-h-[180px] overflow-auto rounded-lg border border-line bg-[color-mix(in_srgb,var(--bg-solid)_54%,var(--bg-muted))] px-2.5 py-[9px] font-mono text-[11px] leading-[1.55] text-secondary whitespace-pre-wrap break-words [word-break:break-word]"><code className="[font:inherit]">{detail}</code></pre> : null}
-        <p className="mt-2 mb-0 text-[11px] leading-[1.5] text-dim">
+        {detail ? <pre className="mt-2.5 max-h-[180px] overflow-auto rounded-lg border border-line bg-[color-mix(in_srgb,var(--bg-solid)_54%,var(--bg-muted))] px-2.5 py-[9px] font-mono text-[12px] leading-[1.55] text-secondary whitespace-pre-wrap break-words [word-break:break-word]"><code className="[font:inherit]">{detail}</code></pre> : null}
+        <p className="mt-2 mb-0 text-[12px] leading-[1.5] text-dim">
           授权仅作用于当前操作；“本会话允许”只覆盖<strong>当前会话</strong>内的同一命令族或同一文件，换会话即失效。
         </p>
         <div className="mt-[11px] flex flex-wrap justify-end gap-[7px] max-compact:grid max-compact:grid-cols-2">
@@ -785,13 +817,15 @@ function PermissionRequestCard({
                 : 'once';
             const displayLabel = kind === 'session' ? '本会话允许' : label;
             const kindClasses = kind === 'once'
-              ? 'border-accent bg-accent text-white enabled:hover:border-accent-hover enabled:hover:bg-accent-hover enabled:hover:text-white'
+              // The base button carries `bg-muted`/`text-secondary`; the filled
+              // primary has to win against both, so these are forced.
+              ? 'border-accent-strong! bg-accent-strong! text-white! enabled:hover:border-accent-hover! enabled:hover:bg-accent-hover! enabled:hover:text-white!'
               : kind === 'deny'
                 ? 'mr-auto bg-transparent text-dim enabled:hover:border-[color-mix(in_srgb,var(--error)_35%,var(--border))] enabled:hover:bg-[color-mix(in_srgb,var(--error)_8%,transparent)] enabled:hover:text-error max-compact:col-span-full max-compact:row-start-2 max-compact:mr-0'
                 : '';
             return (
               <button
-                className={`min-h-[31px] rounded-lg border border-line bg-muted px-[11px] text-[11px] font-medium text-secondary cursor-pointer transition-[border-color,background-color,color,transform] duration-[var(--duration-fast)] enabled:hover:-translate-y-px enabled:hover:border-line-hover enabled:hover:bg-elevated enabled:hover:text-primary disabled:cursor-wait disabled:opacity-50 ${kindClasses}`}
+                className={`min-h-[31px] rounded-lg border border-line bg-muted px-[11px] text-[12px] font-medium text-secondary cursor-pointer transition-[border-color,background-color,color,transform] duration-[var(--duration-fast)] enabled:hover:-translate-y-px enabled:hover:border-line-hover enabled:hover:bg-elevated enabled:hover:text-primary disabled:cursor-wait disabled:opacity-50 ${kindClasses}`}
                 type="button"
                 disabled={responding}
                 key={label}
@@ -799,7 +833,7 @@ function PermissionRequestCard({
                 onClick={() => respond(option)}
               >
                 {displayLabel}
-                <kbd className="ml-2 inline-flex h-4 items-center rounded-[6px] border border-line px-1 text-[11px] leading-none opacity-[0.62]" aria-hidden="true">{kind === 'deny' ? 'Esc' : kind === 'session' ? 'Ctrl+Shift+Enter' : 'Ctrl+Enter'}</kbd>
+                <kbd className={`ml-2 inline-flex h-4 items-center rounded-[6px] border px-1 text-[12px] leading-none ${kind === 'once' ? 'border-white/30 text-white/85' : 'border-line opacity-[0.62]'}`} aria-hidden="true">{kind === 'deny' ? 'Esc' : kind === 'session' ? 'Ctrl+Shift+Enter' : 'Ctrl+Enter'}</kbd>
               </button>
             );
           })}
@@ -834,6 +868,7 @@ export function MessageList({
   onForkMessage,
   onRegenerate,
   onRespondToExtension,
+  onOpenChanges,
 }: {
   timeline: TimelineItem[];
   streaming: boolean;
@@ -844,6 +879,8 @@ export function MessageList({
   onForkMessage?(entryId: string): void;
   onRegenerate?(): void;
   onRespondToExtension?(request: ExtensionUiRequest, response: Record<string, unknown>): void;
+  /** Opens the review pane, scoped to the current turn. */
+  onOpenChanges?(): void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const conversationNodes = useRef(new Map<string, HTMLDivElement>());
@@ -862,6 +899,38 @@ export function MessageList({
     () => [...timeline].reverse().find((item) => item.kind === 'message' && item.message.role === 'assistant')?.id,
     [timeline],
   );
+  // A turn starts at a user message and ends at the message before the next
+  // one. Codex puts the review entry on the turn it belongs to, so the button
+  // lands on the closing message of any turn that actually wrote files.
+  const reviewableMessageIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (!onOpenChanges || streaming) return ids;
+    let turnEdited = false;
+    let closingMessageId: string | null = null;
+    const closeTurn = () => {
+      if (turnEdited && closingMessageId) ids.add(closingMessageId);
+      turnEdited = false;
+      closingMessageId = null;
+    };
+    for (const item of timeline) {
+      if (item.kind === 'message' && item.message.role === 'user') {
+        closeTurn();
+        continue;
+      }
+      if (item.kind === 'tool') {
+        const wrote =
+          /^(edit|write|write_file|patch|apply_patch|multiedit|notebookedit)$/i.test(item.tool.toolName)
+          && (item.tool.status === 'complete' || item.tool.status === 'error');
+        if (wrote) turnEdited = true;
+        continue;
+      }
+      if (item.kind === 'message' && item.message.role === 'assistant') {
+        closingMessageId = item.message.id;
+      }
+    }
+    closeTurn();
+    return ids;
+  }, [onOpenChanges, streaming, timeline]);
   const conversationAnchors = useMemo(
     () => timeline.flatMap((item) => item.kind === 'message' && item.message.role === 'user' ? [item.message] : []),
     [timeline],
@@ -984,7 +1053,7 @@ export function MessageList({
   return (
     <div className="relative flex min-h-0 flex-auto flex-col [--conversation-rail-offset:max(18px,calc((100%_-_var(--content-max-width))/2_-_36px))]">
       {switching ? (
-        <div className="pointer-events-none absolute left-1/2 top-[calc(var(--header-height)_+_10px)] z-40 inline-flex -translate-x-1/2 items-center gap-2 rounded-full border border-line-hover bg-elevated px-3 py-1.5 text-[11px] font-medium text-secondary shadow-md animate-[toastEnter_var(--duration)_var(--ease)]" role="status" aria-live="polite">
+        <div className="pointer-events-none absolute left-1/2 top-[calc(var(--header-height)_+_10px)] z-40 inline-flex -translate-x-1/2 items-center gap-2 rounded-full border border-line-hover bg-elevated px-3 py-1.5 text-[12px] font-medium text-secondary shadow-md animate-[toastEnter_var(--duration)_var(--ease)]" role="status" aria-live="polite">
           <span className="h-3 w-3 rounded-full border-[1.5px] border-line border-t-accent animate-[workbenchSpin_0.8s_linear_infinite]" aria-hidden="true" />
           <span>正在切换会话…</span>
         </div>
@@ -1013,13 +1082,17 @@ export function MessageList({
           setActiveConversationId(currentAnchor);
         }}
       >
-        {tracks.map((track) =>
+        {tracks.map((track, trackIndex) =>
           track.kind === 'message' ? (
             <MessageItem
               key={track.item.id}
               message={track.item.message}
+              turnStart={trackIndex > 0 && track.item.message.role === 'user'}
               editable={track.item.id === lastUserMessageId && !streaming}
               regenerable={track.item.id === lastAssistantMessageId && !streaming}
+              onOpenChanges={
+                reviewableMessageIds.has(track.item.id) ? onOpenChanges : undefined
+              }
               onDelete={onDeleteMessage}
               onFork={onForkMessage}
               onRegenerate={onRegenerate}
@@ -1051,7 +1124,7 @@ export function MessageList({
               onClick={() => scrollToConversation(message.id)}
             >
               <span className={`block h-0.5 rounded-full transition-[width,background-color,opacity] duration-[var(--duration-fast)] group-hover:w-[17px] group-hover:bg-accent-text group-hover:opacity-100 group-focus-visible:w-[17px] group-focus-visible:bg-accent-text group-focus-visible:opacity-100 ${message.id === activeConversationId ? 'w-3.5 bg-accent opacity-100' : 'w-2 bg-line-hover opacity-55'}`} aria-hidden="true" />
-              <span className="pointer-events-none absolute right-[25px] top-1/2 block w-max max-w-[min(260px,calc(100vw_-_88px))] overflow-hidden rounded-[6px] border border-line-hover bg-[color-mix(in_srgb,var(--bg-elevated)_94%,transparent)] px-[9px] py-[7px] text-left text-[11px] leading-[1.35] text-secondary opacity-0 text-ellipsis whitespace-nowrap translate-x-[3px] -translate-y-1/2 transition-[opacity,transform] duration-[var(--duration-fast)] group-hover:translate-y-[-50%] group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-y-[-50%] group-focus-visible:opacity-100" role="tooltip">{conversationPreview(message)}</span>
+              <span className="pointer-events-none absolute right-[25px] top-1/2 block w-max max-w-[min(260px,calc(100vw_-_88px))] overflow-hidden rounded-[6px] border border-line-hover bg-[color-mix(in_srgb,var(--bg-elevated)_94%,transparent)] px-[9px] py-[7px] text-left text-[12px] leading-[1.35] text-secondary opacity-0 text-ellipsis whitespace-nowrap translate-x-[3px] -translate-y-1/2 transition-[opacity,transform] duration-[var(--duration-fast)] group-hover:translate-y-[-50%] group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-y-[-50%] group-focus-visible:opacity-100" role="tooltip">{conversationPreview(message)}</span>
             </button>
           ))}
         </nav>
@@ -1070,7 +1143,7 @@ export function MessageList({
           setNewMessage(false);
         }}
       >
-        <span className={`absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-accent px-[7px] py-0.5 text-[11px] font-medium text-white whitespace-nowrap${newMessage ? '' : ' hidden'}`}>有新消息</span>
+        <span className={`absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-accent px-[7px] py-0.5 text-[12px] font-medium text-white whitespace-nowrap${newMessage ? '' : ' hidden'}`}>有新消息</span>
         <span className="inline-flex items-center justify-center"><ArrowDown size={16} /></span>
       </button>
       <div className={`absolute bottom-2.5 left-[max(24px,calc((100%_-_var(--content-max-width))/2))] h-1.5 w-1.5 rounded-full bg-accent animate-[workbenchPulse_1.4s_ease-in-out_infinite] max-compact:left-[15px] max-compact:bottom-2${streaming && !permissionRequest ? '' : ' hidden'}`} aria-hidden={!streaming || Boolean(permissionRequest)} />

@@ -28,12 +28,12 @@
 
 /* Workspace page shell (settings / changes / customization / launcher). */
 .pane-header {
-  @apply flex items-start justify-between gap-5 mb-[18px] max-compact:flex-col max-compact:gap-3.5;
+  @apply flex items-start justify-between gap-5 mb-5 max-compact:flex-col max-compact:gap-3.5;
 }
 .pane-content > .pane-header { @apply mb-0; }
 .pane-header-copy { @apply min-w-0; }
-.pane-header h2 { @apply m-0 text-[22px] text-primary [font-weight:500] max-compact:text-[22px]; }
-.pane-header-subtitle { @apply mt-1.5 text-[13px] leading-[1.55] text-dim; }
+.pane-header h2 { @apply m-0 text-[26px] leading-[1.25] text-primary [font-weight:500] max-compact:text-[23px]; }
+.pane-header-subtitle { @apply mt-2 text-[14px] leading-[1.55] text-dim; }
 .pane-header-actions { @apply flex flex-none flex-wrap items-center gap-2 max-compact:w-full; }
 .pane-close {
   @apply inline-flex h-8 w-8 flex-none items-center justify-center rounded-lg border border-line  text-dim;
@@ -51,42 +51,41 @@
   @apply sticky top-2 flex max-h-[calc(100vh_-_var(--header-height)_-_24px)] flex-col gap-px self-start overflow-auto;
   @apply max-narrow:static max-narrow:flex-row max-narrow:gap-1 max-narrow:overflow-x-auto max-narrow:pb-0.5 max-narrow:[scrollbar-width:none] max-narrow:[&::-webkit-scrollbar]:hidden;
 }
-.pane-nav-title { @apply mb-2 ml-2.5 text-[11px] font-medium  text-ghost  max-narrow:hidden; }
+.pane-nav-title { @apply mb-2 ml-2.5 text-[12px] font-medium  text-ghost  max-narrow:hidden; }
 .pane-nav-item {
   @apply relative flex min-h-8 items-center justify-between gap-2 rounded-[6px] border-0 bg-transparent px-2.5 py-1.5 text-left text-[13px] font-medium text-secondary;
   @apply cursor-pointer transition-[background-color,color] duration-[var(--duration-fast)] hover:bg-glass-hover hover:text-primary;
   @apply max-narrow:flex-none max-narrow:rounded-full max-narrow:border max-narrow:border-line max-narrow:px-[13px] max-narrow:py-1.5;
-}
-.pane-nav-count { @apply flex-none text-[11px] text-ghost tabular-nums; }
+}.pane-nav-count { @apply flex-none text-[12px] text-ghost tabular-nums; }
 .pane-content { @apply flex min-w-0 flex-col gap-3.5; }
 .pane-section { @apply rounded-[12px] border border-line bg-panel px-4 pb-4 pt-[15px] max-compact:px-[13px] max-compact:pt-3.5 max-compact:pb-[15px]; }
 .pane-section.flush { @apply border-0 bg-transparent p-0!; }
 .pane-section-head { @apply mb-3 flex items-start justify-between gap-3.5 [&>div]:min-w-0 max-narrow:flex-col max-narrow:items-stretch; }
-.pane-section-title { @apply text-[13px] font-medium text-primary; }
-.pane-section-note { @apply mt-1 text-[11px] leading-[1.55] text-dim; }
+.pane-section-title { @apply text-[14px] font-medium text-primary; }
+.pane-section-note { @apply mt-1 text-[12px] leading-[1.55] text-dim; }
 .pane-section-actions { @apply flex flex-none flex-wrap gap-2; }
 
 /* Settings primitives. */
 .settings-action-btn {
-  @apply inline-flex min-h-[30px] items-center justify-center gap-1.5 rounded-lg border border-line bg-muted px-[11px] text-[11px] font-medium text-secondary;
+  @apply inline-flex min-h-[32px] items-center justify-center gap-1.5 rounded-lg border border-line bg-muted px-3 text-[13px] font-medium text-secondary;
   @apply cursor-pointer enabled:hover:border-line-hover enabled:hover:bg-elevated enabled:hover:text-primary disabled:cursor-not-allowed disabled:opacity-55;
 }
-.settings-action-btn.primary { @apply border-accent bg-accent text-white enabled:hover:border-accent-hover enabled:hover:bg-accent-hover enabled:hover:text-white; }
+.settings-action-btn.primary { @apply border-accent-strong bg-accent-strong text-white enabled:hover:border-accent-hover enabled:hover:bg-accent-hover enabled:hover:text-white; }
 .settings-action-btn.danger { @apply text-error; }
 .settings-text-input {
   @apply w-full min-h-[34px] rounded-lg border border-line bg-muted px-2.5 text-[12px] text-primary outline-0;
   @apply focus:border-accent focus:shadow-[0_0_0_2px_var(--accent-subtle)];
 }
 .settings-row { @apply flex min-h-10 items-center justify-between gap-4 border-t border-t-line px-0 py-2 first-of-type:border-t-0; }
-.settings-label { @apply text-[13px] text-secondary; }
-.settings-help { @apply mt-2 text-[11px] leading-[1.55] text-dim; }
+.settings-label { @apply text-[14px] text-secondary; }
+.settings-help { @apply mt-2 text-[12px] leading-[1.55] text-dim; }
 .settings-help-inline { @apply m-0; }
 .settings-kv-grid { @apply mb-3 grid grid-cols-[repeat(5,minmax(0,1fr))] gap-2 max-wide:grid-cols-3 max-narrow:grid-cols-2 max-compact:grid-cols-1; }
 .settings-kv { @apply flex min-h-[62px] flex-col justify-center gap-1.5 rounded-[8px] border border-line bg-muted px-3 py-2.5; }
-.settings-kv-label { @apply text-[11px] font-medium  text-dim; }
+.settings-kv-label { @apply text-[12px] font-medium  text-dim; }
 .settings-kv-value { @apply break-words font-mono text-[12px] leading-[1.35] text-primary; }
 .settings-meta-chip { @apply mb-3 flex min-w-0 items-center gap-2 rounded-lg border border-line bg-muted px-2.5 py-2; }
-.settings-empty-state { @apply rounded-xl border border-dashed border-line-hover px-4 py-7 text-center text-dim [&>strong]:mb-1 [&>strong]:block [&>strong]:text-[13px] [&>strong]:text-secondary [&>p]:m-0 [&>p]:text-[11px]; }
+.settings-empty-state { @apply rounded-xl border border-dashed border-line-hover px-4 py-7 text-center text-dim [&>strong]:mb-1 [&>strong]:block [&>strong]:text-[13px] [&>strong]:text-secondary [&>p]:m-0 [&>p]:text-[12px]; }
 .settings-endpoint-row { @apply mt-2 flex items-center gap-2 [&>.settings-text-input]:flex-1; }
 .permission-mode-grid { @apply grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2.5 max-compact:grid-cols-1; }
 .permission-mode-card {
@@ -94,12 +93,12 @@
   @apply cursor-pointer transition-[border-color,background-color,transform] duration-[var(--duration-fast)];
   @apply enabled:hover:border-line-hover enabled:hover:bg-elevated enabled:active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-55;
 }
-.theme-grid { @apply grid grid-cols-[repeat(2,minmax(0,200px))] gap-2.5 max-compact:grid-cols-2; }
+.theme-grid { @apply grid w-full grid-cols-[repeat(2,minmax(0,240px))] gap-3 max-wide:grid-cols-[repeat(2,minmax(0,1fr))] max-compact:grid-cols-1; }
 .theme-swatch {
-  @apply flex h-[96px] w-auto flex-col rounded-[12px] border border-line bg-muted p-[9px] text-secondary;
+  @apply flex h-[136px] w-auto flex-col rounded-[12px] border border-line bg-muted p-2 text-secondary;
   @apply cursor-pointer transition-[border-color,transform,background-color] duration-[var(--duration-fast)];
-  @apply after:mt-2 after:block after:text-left after:text-[11px] after:text-secondary after:content-[attr(data-label)];
-  @apply enabled:hover:-translate-y-px enabled:hover:border-line-hover enabled:hover:bg-elevated;
+  @apply after:mt-2.5 after:block after:text-left after:text-[13px] after:text-secondary after:content-[attr(data-label)];
+  @apply enabled:hover:-translate-y-0.5 enabled:hover:border-line-hover enabled:hover:bg-elevated enabled:active:translate-y-0;
 }
 .theme-swatch.active { @apply border-accent! shadow-[0_0_0_3px_var(--accent-subtle)]; }
 .theme-preview { @apply flex h-full w-full flex-col overflow-hidden rounded-[7px] border border-line; }
@@ -130,23 +129,23 @@
 }
 .catalog-filters { @apply mb-2.5 flex flex-wrap gap-1.5; }
 .catalog-filter {
-  @apply h-[27px] rounded-full border border-line  px-[11px] text-[11px] font-medium text-secondary;
+  @apply h-[27px] rounded-full border border-line  px-[11px] text-[12px] font-medium text-secondary;
   @apply cursor-pointer transition-[border-color,background-color,color] duration-[var(--duration-fast)] hover:border-line-hover hover:text-primary;
 }
 .catalog-status {
-  @apply min-h-[30px] mb-[9px] overflow-hidden rounded-lg border border-line  px-2.5 py-[7px] text-[11px] text-dim text-ellipsis whitespace-nowrap;
+  @apply min-h-[30px] mb-[9px] overflow-hidden rounded-lg border border-line  px-2.5 py-[7px] text-[12px] leading-[1.5] text-dim text-ellipsis whitespace-nowrap;
 }
 .catalog-list { @apply overflow-hidden rounded-[8px] border border-line bg-canvas; }
 .catalog-row { @apply grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3.5 border-b border-b-line px-3.5 py-[11px] last:border-b-0 hover:bg-glass-hover; }
 .catalog-main { @apply min-w-0; }
 .catalog-title-row { @apply mb-[3px] flex flex-wrap items-center gap-1.5; }
-.catalog-name { @apply min-w-0 overflow-hidden text-[13px] text-primary text-ellipsis whitespace-nowrap [font-weight:500]; }
-.catalog-tag { @apply inline-flex h-[17px] flex-none items-center rounded-[6px] border border-line bg-muted px-[5px] text-[11px] font-medium  text-dim; }
-.catalog-description { @apply overflow-hidden text-[11px] leading-[1.5] text-secondary line-clamp-2; }
-.catalog-meta { @apply mt-[5px] flex flex-wrap gap-2 text-[11px] text-ghost; }
+.catalog-name { @apply min-w-0 overflow-hidden text-[14px] text-primary text-ellipsis whitespace-nowrap [font-weight:500]; }
+.catalog-tag { @apply inline-flex h-[17px] flex-none items-center rounded-[6px] border border-line bg-muted px-[5px] text-[12px] font-medium  text-dim; }
+.catalog-description { @apply overflow-hidden text-[12px] leading-[1.5] text-secondary line-clamp-2; }
+.catalog-meta { @apply mt-[5px] flex flex-wrap gap-2 text-[12px] text-ghost; }
 .catalog-meta-item { @apply max-w-[260px] overflow-hidden text-ellipsis whitespace-nowrap; }
 .catalog-action {
-  @apply inline-flex h-8 min-w-[88px] flex-none items-center justify-center gap-1.5 rounded-lg border border-line bg-panel px-3 text-[11px] font-medium text-secondary;
+  @apply inline-flex h-8 min-w-[88px] flex-none items-center justify-center gap-1.5 rounded-lg border border-line bg-panel px-3 text-[12px] font-medium text-secondary;
   @apply cursor-pointer transition-[border-color,background-color,color] duration-[var(--duration-fast)];
   @apply enabled:hover:border-line-hover enabled:hover:bg-elevated enabled:hover:text-primary disabled:cursor-not-allowed disabled:opacity-60;
 }
@@ -160,5 +159,5 @@
 .prompt-editor { @apply grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-[13px] max-compact:grid-cols-1; }
 .prompt-field { @apply flex min-w-0 flex-col gap-[5px]; }
 .prompt-field.wide { @apply col-span-full; }
-.prompt-field > span { @apply text-[11px] font-medium text-secondary; }
-.prompt-field small { @apply text-[11px] leading-[1.5] text-ghost; }
+.prompt-field > span { @apply text-[12px] font-medium text-secondary; }
+.prompt-field small { @apply text-[12px] leading-[1.5] text-ghost; }

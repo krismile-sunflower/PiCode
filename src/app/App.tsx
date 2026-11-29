@@ -335,6 +335,12 @@ export function App() {
                   if (filePath) void controller.forkSession(filePath, entryId);
                 }}
                 onRegenerate={() => void controller.regenerateLastResponse()}
+                onOpenChanges={() => {
+                  // The entry point sits at the end of a turn, so the review
+                  // pane opens on this turn's changes rather than the whole tree.
+                  void controller.setGitReviewScope('turn');
+                  controller.setView('changes');
+                }}
                 onRespondToExtension={(request, response) => controller.respondToExtension(request, response)}
               />
               <Composer

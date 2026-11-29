@@ -41,7 +41,7 @@ function CodeBlock({ code, language }: { code: string; language: string }) {
   };
   return (
     <div className="relative my-2 overflow-hidden rounded-[12px] border border-line bg-[var(--code-bg)]">
-      <div className="flex min-h-[34px] items-center justify-between border-b border-[var(--code-chrome-border)] bg-[var(--code-chrome-bg)] px-2.5 text-[11px] leading-none text-[var(--code-chrome-text)] [font-family:var(--app-font-mono)]">
+      <div className="flex min-h-[34px] items-center justify-between border-b border-[var(--code-chrome-border)] bg-[var(--code-chrome-bg)] px-2.5 text-[12px] leading-none text-[var(--code-chrome-text)] [font-family:var(--app-font-mono)]">
         <span>{language || 'code'}</span>
         <button className={`rounded-md border-0 bg-transparent px-[7px] py-1 text-inherit [font:inherit] cursor-pointer hover:bg-[var(--code-chrome-hover)] hover:text-[var(--code-chrome-text-hover)]${copied ? ' text-success' : ''}`} type="button" onClick={copy}>
           {copied ? '已复制' : '复制'}

@@ -55,19 +55,19 @@ export function Onboarding({ snapshot }: { snapshot: AppSnapshot }) {
 
   return (
     <div className="fixed inset-0 z-[620] flex items-center justify-center bg-[rgba(4,6,10,0.58)] p-6 backdrop-blur-[4px]" role="presentation">
-      <div className="max-h-[82vh] w-[min(600px,100%)] overflow-auto rounded-lg border border-line-hover bg-panel p-[22px] shadow-lg" role="dialog" aria-modal="true" aria-label="PiCode 快速设置">
-        <div className="mb-4 flex items-start justify-between gap-3">
+      <div className="max-h-[82vh] w-[min(600px,100%)] overflow-auto rounded-[12px] border border-line-hover bg-panel p-6 shadow-lg" role="dialog" aria-modal="true" aria-label="PiCode 快速设置">
+        <div className="mb-5 flex items-start justify-between gap-3">
           <div>
             <span className="eyebrow">开始使用 PiCode</span>
-            <strong className="block text-[13px] text-primary">三个决定，之后随时可改</strong>
+            <strong className="block text-[16px] leading-[1.35] text-primary">三个决定，之后随时可改</strong>
           </div>
           <button className="icon-btn" type="button" aria-label="跳过引导" onClick={finish}><X size={16} /></button>
         </div>
 
-        <ol className="onboarding-steps mb-4 flex list-none gap-3 p-0" aria-label="步骤">
+        <ol className="onboarding-steps mb-5 flex list-none gap-4 p-0" aria-label="步骤">
           {['选模型', '选权限', '选工作方式'].map((label, index) => (
-            <li className={`${index === step ? 'text-accent-text' : ''} flex items-center gap-1.5 text-[11px] text-dim`} key={label}>
-              <span className={`flex h-4 w-4 items-center justify-center rounded-full border text-[11px] ${index === step ? 'border-transparent! bg-accent! text-white!' : index < step ? 'border-transparent! bg-success! text-solid!' : 'border-line-bright'}`}>{index + 1}</span>{label}
+            <li className={`${index === step ? 'text-accent-text' : ''} flex items-center gap-1.5 text-[12px] text-dim`} key={label}>
+              <span className={`flex h-[18px] w-[18px] items-center justify-center rounded-full border text-[11px] ${index === step ? 'border-transparent! bg-accent-strong! text-white!' : index < step ? 'border-transparent! bg-success! text-solid!' : 'border-line-bright'}`}>{index + 1}</span>{label}
             </li>
           ))}
         </ol>
@@ -79,13 +79,13 @@ export function Onboarding({ snapshot }: { snapshot: AppSnapshot }) {
               <div className="grid max-h-[210px] grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-1.5 overflow-auto">
                 {models.map((model) => (
                   <button
-                    className={`flex flex-col items-start rounded-lg border px-2.5 py-1.5 text-left text-[11px] text-primary${model.id === snapshot.currentModelId ? ' border-accent! bg-accent-subtle!' : ' border-line'}`}
+                    className={`flex flex-col items-start rounded-lg border px-2.5 py-1.5 text-left text-[12px] text-primary${model.id === snapshot.currentModelId ? ' border-accent! bg-accent-subtle!' : ' border-line'}`}
                     type="button"
                     key={`${model.provider || ''}:${model.id}`}
                     onClick={() => void controller.setModel(model)}
                   >
                     <span>{model.id}</span>
-                    {model.provider ? <small className="text-[11px] text-dim">{model.provider}</small> : null}
+                    {model.provider ? <small className="text-[12px] text-dim">{model.provider}</small> : null}
                   </button>
                 ))}
               </div>
@@ -123,7 +123,7 @@ export function Onboarding({ snapshot }: { snapshot: AppSnapshot }) {
             <p className="hint">新建会话时（会话栏「+」旁的菜单）可以三选一：</p>
             <div className="flex flex-col gap-2">
               {MODE_NOTES.map(([title, description]) => (
-                <div className="flex items-start gap-2 text-[11px] text-secondary" key={title}>
+                <div className="flex items-start gap-2 text-[12px] text-secondary" key={title}>
                   <Check size={13} />
                   <div><strong className="block text-[12px] text-primary">{title}</strong><span>{description}</span></div>
                 </div>

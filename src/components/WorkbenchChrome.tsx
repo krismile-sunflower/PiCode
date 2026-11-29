@@ -58,7 +58,6 @@ import {
   ClipboardList,
   Eye,
   ExternalLink,
-  File as FileIcon,
   FileText,
   Folder,
   FolderTree,
@@ -227,33 +226,33 @@ export function Header({ snapshot, sidebarOpen, onOpenSidebar, fileOpen, onToggl
   };
 
   return (
-    <header className="absolute inset-x-0 top-0 z-40 flex min-h-(--header-height) items-center justify-between gap-2.5 border-b border-line bg-(--header-bg) px-[18px] max-narrow:px-3 max-compact:px-[9px]">
+    <header className="absolute inset-x-0 top-0 z-40 flex min-h-(--header-height) items-center justify-between gap-3 border-b border-line bg-(--header-bg) px-4 max-narrow:px-3 max-compact:px-2.5">
       <div className="flex min-w-0 items-center gap-2.5">
         <button className={`icon-btn ${sidebarOpen ? 'hidden' : 'inline-flex'} max-compact:inline-flex!`} type="button" title="打开会话栏" aria-label="打开会话栏" onClick={onOpenSidebar}>
           <Menu size={18} />
         </button>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5 leading-[1.25] max-compact:hidden">
-          <span className="overflow-hidden max-w-[260px] text-[11px] font-medium text-dim text-ellipsis whitespace-nowrap max-narrow:hidden" title={workspaceTitle}>{workspaceTitle}</span>
-          <strong className="overflow-hidden max-w-[260px] text-[13px] font-medium text-primary text-ellipsis whitespace-nowrap max-narrow:max-w-[180px] max-compact:text-[13px]">{snapshot.selectedSessionTitle || '新会话'}</strong>
+        <div className="flex min-w-0 flex-col gap-[3px] leading-[1.2]">
+          <strong className="overflow-hidden max-w-[300px] text-[13px] font-medium text-primary text-ellipsis whitespace-nowrap max-narrow:max-w-[190px]">{snapshot.selectedSessionTitle || '新会话'}</strong>
+          <span className="overflow-hidden max-w-[300px] text-[12px] text-dim text-ellipsis whitespace-nowrap max-narrow:max-w-[190px]" title={workspaceTitle}>{workspaceTitle}</span>
         </div>
-        <div className="ml-2 inline-flex items-center gap-1.5 border-l border-line pl-[13px] max-compact:m-0 max-compact:border-0 max-compact:p-0" title={snapshot.connection === 'idle' ? '打开一个项目以启动 Pi' : 'Pi 连接状态'}>
-          <span className={`h-[7px] w-[7px] rounded-full border-0 ${snapshot.isStreaming || snapshot.connection === 'connecting' ? 'bg-accent animate-[workbenchPulse_1.4s_ease-in-out_infinite]' : snapshot.connection === 'connected' ? 'bg-success' : snapshot.connection === 'disconnected' ? 'bg-error' : 'bg-ghost'}`} />
-          <span className="text-[11px] font-medium text-dim whitespace-nowrap max-narrow:hidden">{connectionText}</span>
+        <div className="ml-1.5 flex items-center gap-[7px] border-l border-line pl-3 max-narrow:hidden" title={snapshot.connection === 'idle' ? '打开一个项目以启动 Pi' : 'Pi 连接状态'}>
+          <span className={`h-[6px] w-[6px] rounded-full border-0 ${snapshot.isStreaming || snapshot.connection === 'connecting' ? 'bg-accent animate-[workbenchPulse_1.4s_ease-in-out_infinite]' : snapshot.connection === 'connected' ? 'bg-success' : snapshot.connection === 'disconnected' ? 'bg-error' : 'bg-ghost'}`} />
+          <span className="whitespace-nowrap text-[12px] text-dim">{connectionText}</span>
         </div>
       </div>
       <div className="flex flex-none min-w-0 items-center gap-2.5">
         <div className="relative" ref={modelRef}>
-          <button className="inline-flex h-[30px] items-center gap-1.5 rounded-[6px] border border-transparent px-2.5 text-[11px] text-secondary cursor-pointer hover:border-line hover:bg-elevated hover:text-primary max-compact:max-w-[130px]" type="button" title="切换模型" aria-haspopup="listbox" aria-expanded={modelsOpen} onClick={() => setModelsOpen((value) => !value)}>
+          <button className="inline-flex h-[30px] items-center gap-1.5 rounded-[6px] border border-transparent px-2.5 text-[12px] text-secondary cursor-pointer transition-[color,background-color,border-color] duration-[var(--duration-fast)] hover:border-line hover:bg-elevated hover:text-primary active:scale-[0.97] max-compact:max-w-[130px]" type="button" title="切换模型" aria-haspopup="listbox" aria-expanded={modelsOpen} onClick={() => setModelsOpen((value) => !value)}>
             <span className="overflow-hidden max-w-[156px] text-ellipsis whitespace-nowrap">{currentModelLabel}</span>
             <ChevronDown size={12} className={`flex-none opacity-70 transition-transform duration-[var(--duration-fast)] ease-[var(--ease)]${modelsOpen ? ' rotate-180' : ''}`} aria-hidden="true" />
           </button>
           {modelsOpen ? (
-            <div className="absolute right-0 top-[calc(100%_+_8px)] z-[1001] flex max-h-[420px] w-[min(330px,calc(100vw_-_24px))] flex-col overflow-hidden rounded-[8px] border border-line bg-elevated p-2 shadow-lg" role="listbox" aria-label="选择模型">
-              <div className="flex items-center justify-between gap-3 px-1 pt-[3px] pb-[9px] text-[11px] font-medium text-primary">
+            <div className="absolute right-0 top-[calc(100%_+_8px)] z-[1001] flex max-h-[420px] w-[min(330px,calc(100vw_-_24px))] flex-col overflow-hidden rounded-[12px] border border-line-hover bg-elevated p-2 shadow-lg" role="listbox" aria-label="选择模型">
+              <div className="flex items-center justify-between gap-3 px-1 pt-[3px] pb-[9px] text-[12px] font-medium text-primary">
                 <span>选择模型</span>
-                <span className="max-w-[150px] overflow-hidden rounded-full bg-accent-subtle px-[7px] py-0.5 text-[11px] font-medium text-accent-text text-ellipsis whitespace-nowrap">{currentProvider || '未选择供应商'}</span>
+                <span className="max-w-[150px] overflow-hidden rounded-full bg-accent-subtle px-[7px] py-0.5 text-[12px] font-medium text-accent-text text-ellipsis whitespace-nowrap">{currentProvider || '未选择供应商'}</span>
               </div>
-              <input className="mb-[7px] h-9 w-full rounded-lg border border-line bg-muted px-[11px] text-[11px] text-primary outline-0 focus:border-accent focus:shadow-[0_0_0_2px_var(--accent-subtle)] placeholder:text-dim" type="search" aria-label="搜索模型" placeholder="搜索全部供应商的模型…" value={modelQuery} onChange={(event) => setModelQuery(event.target.value)} autoFocus />
+              <input className="mb-[7px] h-9 w-full rounded-lg border border-line bg-muted px-[11px] text-[12px] text-primary outline-0 focus:border-accent focus:shadow-[0_0_0_2px_var(--accent-subtle)] placeholder:text-dim" type="search" aria-label="搜索模型" placeholder="搜索全部供应商的模型…" value={modelQuery} onChange={(event) => setModelQuery(event.target.value)} autoFocus />
               {/* flex-1 + min-h-0: the list takes whatever space the header and
                   search box leave inside the 420px cap so the last rows (and
                   the scrollbar) are never clipped. */}
@@ -264,17 +263,17 @@ export function Header({ snapshot, sidebarOpen, onOpenSidebar, fileOpen, onToggl
                   return (
                     <button className={`grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-transparent px-[9px] py-[7px] text-left text-secondary cursor-pointer appearance-none hover:border-line hover:bg-glass-hover hover:text-primary${active ? ' border-[color-mix(in_srgb,var(--accent)_24%,var(--border))] bg-accent-subtle text-accent-text' : ''}`} type="button" role="option" aria-selected={active} title={model.id} key={`${model.provider || ''}:${model.id}`} onClick={() => void selectModel(model)}>
                       <span className="flex min-w-0 flex-col gap-0.5">
-                        <span className="min-w-0 overflow-hidden font-mono text-[11px] leading-[1.3] text-ellipsis whitespace-nowrap">{shortModelName(model.id)}</span>
-                        {model.name && model.name !== model.id ? <span className="min-w-0 overflow-hidden text-[11px] leading-[1.25] text-dim text-ellipsis whitespace-nowrap">{model.name}</span> : null}
+                        <span className="min-w-0 overflow-hidden font-mono text-[12px] leading-[1.3] text-ellipsis whitespace-nowrap">{shortModelName(model.id)}</span>
+                        {model.name && model.name !== model.id ? <span className="min-w-0 overflow-hidden text-[12px] leading-[1.25] text-dim text-ellipsis whitespace-nowrap">{model.name}</span> : null}
                       </span>
                       <span className="inline-flex min-w-[34px] items-center justify-end gap-[7px] text-accent-text">
-                        {multiProvider ? <span className="flex-none font-mono text-[11px] leading-none text-dim">{model.provider}</span> : null}
-                        {context ? <span className="flex-none font-mono text-[11px] leading-none text-dim">{Math.round(context / 1000)}k</span> : null}
+                        {multiProvider ? <span className="flex-none font-mono text-[12px] leading-none text-dim">{model.provider}</span> : null}
+                        {context ? <span className="flex-none font-mono text-[12px] leading-none text-dim">{Math.round(context / 1000)}k</span> : null}
                         {active ? <Check size={13} /> : null}
                       </span>
                     </button>
                   );
-                }) : <div className="block min-h-0 px-2.5 py-[22px] text-center text-[11px] text-dim cursor-default">当前供应商没有可用模型</div>}
+                }) : <div className="block min-h-0 px-2.5 py-[22px] text-center text-[12px] text-dim cursor-default">当前供应商没有可用模型</div>}
               </div>
             </div>
           ) : null}
@@ -288,28 +287,28 @@ export function Header({ snapshot, sidebarOpen, onOpenSidebar, fileOpen, onToggl
           options={thinkingOptions}
           onChange={(level) => void controller.setThinkingLevel(level)}
         />
-        <div className="relative" ref={metricsRef}>
-          <button className="inline-flex h-[30px] items-center gap-1.5 rounded-[6px] border border-transparent px-[9px] text-[11px] text-secondary cursor-pointer hover:border-line hover:bg-elevated hover:text-primary max-compact:w-8 max-compact:justify-center max-compact:p-0" type="button" title="查看会话上下文" onClick={() => setMetricsOpen((value) => !value)}>
+        <div className="relative ml-1 border-l border-line pl-1.5" ref={metricsRef}>
+          <button className="inline-flex h-[30px] items-center gap-1.5 rounded-[6px] border border-transparent px-[9px] text-[12px] text-secondary cursor-pointer transition-[color,background-color,border-color] duration-[var(--duration-fast)] hover:border-line hover:bg-elevated hover:text-primary active:scale-[0.97] max-compact:w-8 max-compact:justify-center max-compact:p-0" type="button" title="查看会话上下文" onClick={() => setMetricsOpen((value) => !value)}>
             <ChartNoAxesColumn size={16} />
-            {contextKnown && used > 0 ? <span className={`font-mono text-[11px] leading-none whitespace-nowrap max-compact:hidden! ${percent >= 80 ? 'text-error' : percent >= 60 ? 'text-warning' : ''}`}>{total ? (percent === 0 ? '<1%' : `${percent}%`) : formatTokens(used)}</span> : null}
-            {snapshot.sessionTotalCost > 0 ? <span className="font-mono text-[11px] leading-none whitespace-nowrap max-compact:hidden!">${snapshot.sessionTotalCost.toFixed(4)}</span> : null}
+            {contextKnown && used > 0 ? <span className={`font-mono text-[12px] leading-none whitespace-nowrap max-compact:hidden! ${percent >= 80 ? 'text-error' : percent >= 60 ? 'text-warning' : ''}`}>{total ? (percent === 0 ? '<1%' : `${percent}%`) : formatTokens(used)}</span> : null}
+            {snapshot.sessionTotalCost > 0 ? <span className="font-mono text-[12px] leading-none whitespace-nowrap max-compact:hidden!">${snapshot.sessionTotalCost.toFixed(4)}</span> : null}
           </button>
           {metricsOpen ? (
-            <div className="absolute right-0 top-[calc(100%_+_8px)] z-[1001] w-[330px] max-w-[calc(100vw_-_24px)] rounded-[8px] border border-line bg-elevated p-[15px] shadow-lg">
+            <div className="absolute right-0 top-[calc(100%_+_8px)] z-[1001] w-[330px] max-w-[calc(100vw_-_24px)] rounded-[12px] border border-line-hover bg-elevated p-[15px] shadow-lg">
               <div className="mb-[11px] text-[12px] font-medium text-primary">会话上下文</div>
               {segments.length ? (
                 <>
                   <div className="mb-[11px] flex h-5 overflow-hidden rounded-[6px] border border-line bg-muted">{segments.filter((segment) => segment.tokens > 0).map((segment) => <div className={`h-full min-w-[2px] transition-[width] duration-[var(--duration-slow)] ease-[var(--ease)] ${CONTEXT_SEGMENT_COLORS[segment.key] || 'bg-transparent'}`} style={{ width: `${Math.min(100, (segment.tokens / total) * 100)}%` }} title={`${segment.label}: ${formatTokens(segment.tokens)}`} key={segment.key} />)}</div>
-                  <div className="flex flex-col gap-1.5">{segments.map((segment) => <div className="flex items-center justify-between text-[11px] text-secondary" key={segment.key}><span className="flex items-center gap-1.5"><span className={`h-[7px] w-[7px] flex-none rounded-[6px] ${CONTEXT_DOT_COLORS[segment.key] || ''}`} />{segment.label}</span><span className="font-mono text-[11px] leading-[1.4] text-dim tabular-nums">{formatTokens(segment.tokens)}</span></div>)}</div>
-                  <div className="mt-2.5 flex items-center justify-between border-t border-line pt-[9px] font-mono text-[11px] leading-[1.4] text-dim"><span>已使用 {percent}%</span><span>{formatTokens(used)} / {formatTokens(total)}</span></div>
+                  <div className="flex flex-col gap-1.5">{segments.map((segment) => <div className="flex items-center justify-between text-[12px] text-secondary" key={segment.key}><span className="flex items-center gap-1.5"><span className={`h-[7px] w-[7px] flex-none rounded-[6px] ${CONTEXT_DOT_COLORS[segment.key] || ''}`} />{segment.label}</span><span className="font-mono text-[12px] leading-[1.4] text-dim tabular-nums">{formatTokens(segment.tokens)}</span></div>)}</div>
+                  <div className="mt-2.5 flex items-center justify-between border-t border-line pt-[9px] font-mono text-[12px] leading-[1.4] text-dim"><span>已使用 {percent}%</span><span>{formatTokens(used)} / {formatTokens(total)}</span></div>
                   {percent >= 80 ? <button className="compact-btn mt-3 w-full" type="button" onClick={() => void controller.compact()}>压缩上下文</button> : null}
                 </>
-              ) : <div className="mt-2.5 flex items-center justify-between border-t border-line pt-[9px] font-mono text-[11px] leading-[1.4] text-dim"><span>{hasReportedContext && reportedTokens == null ? '压缩后等待下一次回复确认' : '尚无用量数据'}</span></div>}
+              ) : <div className="mt-2.5 flex items-center justify-between border-t border-line pt-[9px] font-mono text-[12px] leading-[1.4] text-dim"><span>{hasReportedContext && reportedTokens == null ? '压缩后等待下一次回复确认' : '尚无用量数据'}</span></div>}
               <div className="mt-3 border-t border-line pt-2.5">
                 <div className="mb-[11px] text-[12px] font-medium text-primary">用量与成本</div>
                 {usageRows.length ? (
                   <>
-                    <table className="my-1.5 w-full border-collapse text-[11px] tabular-nums">
+                    <table className="my-1.5 w-full border-collapse text-[12px] tabular-nums">
                       <thead>
                         <tr><th className="px-1 py-0.5 text-left font-medium text-dim">模型</th><th className="px-1 py-0.5 text-right font-medium text-dim">回复</th><th className="px-1 py-0.5 text-right font-medium text-dim">输入</th><th className="px-1 py-0.5 text-right font-medium text-dim">输出</th><th className="px-1 py-0.5 text-right font-medium text-dim">费用</th></tr>
                       </thead>
@@ -325,10 +324,10 @@ export function Header({ snapshot, sidebarOpen, onOpenSidebar, fileOpen, onToggl
                         ))}
                       </tbody>
                     </table>
-                    <div className="mt-2.5 flex items-center justify-between border-t border-line pt-[9px] font-mono text-[11px] leading-[1.4] text-dim">
+                    <div className="mt-2.5 flex items-center justify-between border-t border-line pt-[9px] font-mono text-[12px] leading-[1.4] text-dim">
                       <span>会话累计 {snapshot.sessionTotalCost ? `$${snapshot.sessionTotalCost.toFixed(4)}` : '$0.0000'}</span>
                       <button
-                        className="rounded-[var(--radius-pill)] border border-line px-2 py-0.5 text-[11px] text-secondary hover:border-accent hover:text-accent-text"
+                        className="rounded-[var(--radius-pill)] border border-line px-2 py-0.5 text-[12px] text-secondary hover:border-accent hover:text-accent-text"
                         type="button"
                         onClick={() => {
                           void navigator.clipboard.writeText(usageCsv(usageRows));
@@ -341,7 +340,7 @@ export function Header({ snapshot, sidebarOpen, onOpenSidebar, fileOpen, onToggl
                       </button>
                     </div>
                   </>
-                ) : <div className="mt-2.5 flex items-center justify-between border-t border-line pt-[9px] font-mono text-[11px] leading-[1.4] text-dim"><span>本会话还没有产生用量记录</span></div>}
+                ) : <div className="mt-2.5 flex items-center justify-between border-t border-line pt-[9px] font-mono text-[12px] leading-[1.4] text-dim"><span>本会话还没有产生用量记录</span></div>}
               </div>
             </div>
           ) : null}
@@ -849,7 +848,7 @@ export function Composer({ snapshot, pendingFiles, editingMessage, onRemoveFile,
   };
 
   const optimizeMenuItemClass = (active: boolean) =>
-    `flex w-full items-center justify-between gap-2 rounded-md border-0 bg-transparent px-2 py-1.5 text-left text-[11px] appearance-none cursor-pointer${active ? ' bg-accent-subtle text-accent-text' : ' text-secondary hover:bg-glass-hover hover:text-primary'}`;
+    `flex w-full items-center justify-between gap-2 rounded-md border-0 bg-transparent px-2 py-1.5 text-left text-[12px] appearance-none cursor-pointer${active ? ' bg-accent-subtle text-accent-text' : ' text-secondary hover:bg-glass-hover hover:text-primary'}`;
 
   const optimizeDraft = async () => {
     const source = text.trim();
@@ -892,13 +891,13 @@ export function Composer({ snapshot, pendingFiles, editingMessage, onRemoveFile,
           ref={optimizeMenuRef}
           role="menu"
           aria-label="选择优化方式"
-          className="fixed z-[500] max-h-[320px] w-[260px] overflow-auto rounded-[8px] border border-line bg-elevated p-1 shadow-lg"
+          className="fixed z-[500] max-h-[320px] w-[260px] overflow-auto rounded-[12px] border border-line-hover bg-elevated p-1 shadow-lg"
           style={{
             right: window.innerWidth - optimizeMenuRect.left - optimizeMenuRect.width,
             bottom: window.innerHeight - optimizeMenuRect.top + 6,
           }}
         >
-          <div className="px-2 pb-1 pt-1.5 text-[11px] font-medium text-dim">AI 优化输入</div>
+          <div className="px-2 pb-1 pt-1.5 text-[12px] font-medium text-dim">AI 优化输入</div>
           <button
             className={optimizeMenuItemClass(!activeOptimizeTemplate)}
             type="button"
@@ -924,11 +923,11 @@ export function Composer({ snapshot, pendingFiles, editingMessage, onRemoveFile,
             </button>
           ))}
           {!optimizeTemplates.length ? (
-            <div className="px-2 py-1.5 text-[11px] leading-[1.5] text-dim">还没有自定义优化方式。在「定制 - 输入优化」新建优化模板即可添加。</div>
+            <div className="px-2 py-1.5 text-[12px] leading-[1.5] text-dim">还没有自定义优化方式。在「定制 - 输入优化」新建优化模板即可添加。</div>
           ) : null}
           <div className="mt-1 border-t border-t-line pt-1">
             <button
-              className="flex w-full items-center gap-2 rounded-md border-0 bg-transparent px-2 py-1.5 text-left text-[11px] text-secondary cursor-pointer appearance-none hover:bg-glass-hover hover:text-primary"
+              className="flex w-full items-center gap-2 rounded-md border-0 bg-transparent px-2 py-1.5 text-left text-[12px] text-secondary cursor-pointer appearance-none hover:bg-glass-hover hover:text-primary"
               type="button"
               role="menuitem"
               onClick={() => {
@@ -946,7 +945,7 @@ export function Composer({ snapshot, pendingFiles, editingMessage, onRemoveFile,
     : null;
 
   return (
-    <div className="relative z-30 mt-0.5 flex-none overflow-visible border-0 border-t border-t-line bg-canvas pt-[14px] pb-[15px] px-[max(20px,calc((100%_-_var(--composer-max-width))/2))] max-compact:p-2.5">
+    <div className="relative z-30 mt-0.5 flex-none overflow-visible border-0 border-t border-t-divider bg-canvas pt-[14px] pb-[15px] px-[max(20px,calc((100%_-_var(--composer-max-width))/2))] max-compact:px-2.5 max-compact:pt-2.5 max-compact:pb-2.5">
       {zoomedImage ? (
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[rgba(0,0,0,0.74)] p-10 [backdrop-filter:blur(6px)] cursor-zoom-out" role="dialog" aria-modal="true" aria-label="附件预览" onClick={() => setZoomedImage(null)}>
           <img src={`data:${zoomedImage.mimeType};base64,${zoomedImage.data}`} alt="附件预览" className="max-h-full max-w-full rounded-[8px] object-contain shadow-md" />
@@ -961,25 +960,25 @@ export function Composer({ snapshot, pendingFiles, editingMessage, onRemoveFile,
           </div>
         ) : null}
         {editingMessage ? (
-          <div className="flex min-h-[34px] items-center justify-between gap-2.5 border-b border-b-[color-mix(in_srgb,var(--accent)_24%,var(--border))] bg-accent-subtle px-3 py-[7px] text-[11px] text-accent-text">
+          <div className="flex min-h-[34px] items-center justify-between gap-2.5 border-b border-b-[color-mix(in_srgb,var(--accent)_24%,var(--border))] bg-accent-subtle px-3 py-[7px] text-[12px] text-accent-text">
             <span className="inline-flex items-center gap-1.5"><PenLine size={13} /> 正在重新编辑最后一条消息</span>
-            <button className="rounded-[6px] border-0 bg-transparent px-[7px] py-[3px] text-[11px] text-secondary cursor-pointer hover:bg-glass-hover hover:text-primary" type="button" onClick={() => { setText(''); setImages([]); onCancelEditing(); }}>取消</button>
+            <button className="rounded-[6px] border-0 bg-transparent px-[7px] py-[3px] text-[12px] text-secondary cursor-pointer hover:bg-glass-hover hover:text-primary" type="button" onClick={() => { setText(''); setImages([]); onCancelEditing(); }}>取消</button>
           </div>
         ) : null}
         {snapshot.queue.length ? (
           <div className="flex max-w-none flex-col gap-[5px] px-[9px] pt-2 pb-0">
-            {snapshot.queue.map((item) => <div className="flex min-h-[34px] items-center gap-[7px] rounded-[8px] border border-line bg-muted px-[9px] py-1.5 text-[11px] text-secondary" key={item.id}><span className="text-accent-text">排队中</span><span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{item.message}</span><button className="inline-flex h-[22px] w-[22px] flex-none items-center justify-center rounded-[6px] border-0 bg-transparent p-0 text-dim cursor-pointer hover:bg-glass-hover hover:text-error" type="button" title="取消排队" onClick={() => controller.cancelQueuedMessage(item.id)}><X size={12} /></button></div>)}
+            {snapshot.queue.map((item) => <div className="flex min-h-[34px] items-center gap-[7px] rounded-[8px] border border-line bg-muted px-[9px] py-1.5 text-[12px] text-secondary" key={item.id}><span className="text-accent-text">排队中</span><span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{item.message}</span><button className="inline-flex h-[22px] w-[22px] flex-none items-center justify-center rounded-[6px] border-0 bg-transparent p-0 text-dim cursor-pointer hover:bg-glass-hover hover:text-error" type="button" title="取消排队" onClick={() => controller.cancelQueuedMessage(item.id)}><X size={12} /></button></div>)}
           </div>
         ) : null}
         {images.length || pendingFiles.length || attachingCount ? (
           <div className="border-b border-b-[color-mix(in_srgb,var(--border)_62%,transparent)] px-[11px] pt-[9px] pb-[3px]">
             <div className="mb-[7px] flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-[5px] text-[11px] text-dim">
+              <span className="inline-flex items-center gap-[5px] text-[12px] text-dim">
                 <ImageIcon size={12} />
                 附件 {images.length + pendingFiles.length}
                 {attachingCount ? <em className="text-accent-text not-italic">正在处理 {attachingCount}…</em> : null}
               </span>
-              <button className="rounded-[6px] border-0 bg-transparent px-[7px] py-0.5 text-[11px] text-dim cursor-pointer hover:bg-glass-hover hover:text-secondary" type="button" onClick={clearAttachments}>清空</button>
+              <button className="rounded-[6px] border-0 bg-transparent px-[7px] py-0.5 text-[12px] text-dim cursor-pointer hover:bg-glass-hover hover:text-secondary" type="button" onClick={clearAttachments}>清空</button>
             </div>
             <div className="flex gap-2 pb-[3px] overflow-x-auto">
               {images.map((image, index) => (
@@ -993,8 +992,8 @@ export function Composer({ snapshot, pendingFiles, editingMessage, onRemoveFile,
               ))}
               {pendingFiles.map((file) => (
                 <div className="group relative flex h-16 w-auto min-w-[88px] max-w-[190px] flex-none flex-col items-start justify-center gap-1 overflow-hidden rounded-[8px] border border-line bg-muted p-0 px-2.5 transition-[border-color,transform] duration-[var(--duration-fast)] hover:border-line-hover" title={file.path} key={file.path}>
-                  <span className="text-[11px] font-medium text-dim">{file.ext ? file.ext.slice(0, 4).toUpperCase() : 'FILE'}</span>
-                  <span className="max-w-full overflow-hidden text-[11px] text-secondary text-ellipsis whitespace-nowrap">{file.name}</span>
+                  <span className="text-[12px] font-medium text-dim">{file.ext ? file.ext.slice(0, 4).toUpperCase() : 'FILE'}</span>
+                  <span className="max-w-full overflow-hidden text-[12px] text-secondary text-ellipsis whitespace-nowrap">{file.name}</span>
                   <button className="absolute right-[3px] top-[3px] inline-flex h-[17px] w-[17px] items-center justify-center rounded-full border-0 bg-[rgba(0,0,0,0.62)] p-0 text-white opacity-0 cursor-pointer transition-[opacity,background-color] duration-[var(--duration-fast)] group-hover:opacity-100 focus-visible:opacity-100 hover:bg-error" type="button" aria-label={`移除文件 ${file.name}`} onClick={() => removeFile(file)}><X size={9} /></button>
                 </div>
               ))}
@@ -1005,7 +1004,7 @@ export function Composer({ snapshot, pendingFiles, editingMessage, onRemoveFile,
         <form id="chat-form" className="block w-full" onSubmit={(event) => void submit(event)}>
           {slashOpen && slashResults.length ? (
             <div className="flex max-h-[min(420px,52vh)] flex-col overflow-hidden border-b border-b-line bg-elevated" role="listbox" aria-label="斜杠命令">
-              <div className="flex-none px-3 pt-2 pb-1 text-[11px] font-medium text-dim">命令 · {slashResults.length} 项</div>
+              <div className="flex-none px-3 pt-2 pb-1 text-[12px] font-medium text-dim">命令 · {slashResults.length} 项</div>
               <div className="min-h-0 flex-auto overflow-x-hidden overflow-y-auto px-1.5 pt-0.5 pb-1.5 [overscroll-behavior:contain] [scroll-padding-block:4px]" ref={slashListRef}>
                 {slashResults.map((command, index) => (
                   <button
@@ -1020,19 +1019,19 @@ export function Composer({ snapshot, pendingFiles, editingMessage, onRemoveFile,
                   >
                     <span className="flex min-w-0 items-baseline gap-1.5">
                       <span className="whitespace-nowrap font-mono text-[12px] leading-[1.3] font-medium text-accent-text">/{command.name}</span>
-                      {command.argumentHint ? <span className="overflow-hidden text-[11px] text-dim text-ellipsis whitespace-nowrap">{command.argumentHint}</span> : null}
+                      {command.argumentHint ? <span className="overflow-hidden text-[12px] text-dim text-ellipsis whitespace-nowrap">{command.argumentHint}</span> : null}
                     </span>
-                    <span className="min-w-0 overflow-hidden text-[11px] text-dim text-ellipsis whitespace-nowrap">{command.description}</span>
-                    <span className="flex-none rounded-full border border-line bg-muted px-1.5 py-0.5 text-[11px] font-medium text-dim whitespace-nowrap">{sourceLabel(command.source)}</span>
+                    <span className="min-w-0 overflow-hidden text-[12px] text-dim text-ellipsis whitespace-nowrap">{command.description}</span>
+                    <span className="flex-none rounded-full border border-line bg-muted px-1.5 py-0.5 text-[12px] font-medium text-dim whitespace-nowrap">{sourceLabel(command.source)}</span>
                   </button>
                 ))}
               </div>
-              <div className="flex-none flex gap-3 border-t border-t-line px-3 py-1.5 text-[11px] text-dim"><span><ArrowUp size={10} className="inline-block align-[-1px]" /><ArrowDown size={10} className="inline-block align-[-1px]" /> 选择</span><span>Tab/Enter 补全</span><span>Esc 关闭</span></div>
+              <div className="flex-none flex gap-3 border-t border-t-line px-3 py-1.5 text-[12px] text-dim"><span><ArrowUp size={10} className="inline-block align-[-1px]" /><ArrowDown size={10} className="inline-block align-[-1px]" /> 选择</span><span>Tab/Enter 补全</span><span>Esc 关闭</span></div>
             </div>
           ) : null}
           {mentionOpen ? (
             <div className="mention-menu flex max-h-[min(420px,52vh)] flex-col overflow-hidden border-b border-b-line bg-elevated" role="listbox" aria-label="引用工作区文件">
-              <div className="flex-none px-3 pt-2 pb-1 text-[11px] font-medium text-dim">引用文件 · 发送时会附上内容</div>
+              <div className="flex-none px-3 pt-2 pb-1 text-[12px] font-medium text-dim">引用文件 · 发送时会附上内容</div>
               <div className="min-h-0 flex-auto overflow-x-hidden overflow-y-auto px-1.5 pt-0.5 pb-1.5 [overscroll-behavior:contain] [scroll-padding-block:4px]">
                 {mentionFiles.map((file, index) => (
                   <button
@@ -1050,7 +1049,7 @@ export function Composer({ snapshot, pendingFiles, editingMessage, onRemoveFile,
                   </button>
                 ))}
               </div>
-              <div className="flex-none flex gap-3 border-t border-t-line px-3 py-1.5 text-[11px] text-dim"><span><ArrowUp size={10} className="inline-block align-[-1px]" /><ArrowDown size={10} className="inline-block align-[-1px]" /> 选择</span><span>Tab/Enter 引用</span><span>Esc 关闭</span></div>
+              <div className="flex-none flex gap-3 border-t border-t-line px-3 py-1.5 text-[12px] text-dim"><span><ArrowUp size={10} className="inline-block align-[-1px]" /><ArrowDown size={10} className="inline-block align-[-1px]" /> 选择</span><span>Tab/Enter 引用</span><span>Esc 关闭</span></div>
             </div>
           ) : null}
           <div className="block">
@@ -1058,9 +1057,9 @@ export function Composer({ snapshot, pendingFiles, editingMessage, onRemoveFile,
               id="message-input"
               ref={textareaRef}
               value={text}
-              placeholder={snapshot.selectedSessionFile ? '在当前会话中向 Pi 发送消息… 输入 / 查看命令' : '向 Pi 发送消息… 输入 / 查看命令'}
+              placeholder={snapshot.selectedSessionFile ? '继续这个会话… 输入 / 查看命令' : '向 Pi 描述你想做的事… 输入 / 查看命令'}
               rows={2}
-              className="block w-full min-h-[52px] max-h-[132px] resize-none overflow-y-auto rounded-none border-0 bg-transparent px-[15px] pt-[14px] pb-[5px] text-[13px] leading-[1.5] text-primary shadow-none outline-0 placeholder:text-dim focus:border-0 focus:bg-transparent focus:shadow-none disabled:opacity-[0.42] disabled:cursor-not-allowed"
+              className="block w-full min-h-[54px] max-h-[132px] resize-none overflow-y-auto rounded-none border-0 bg-transparent px-3.5 pt-3 pb-1 text-[14px] leading-[1.6] text-primary shadow-none outline-0 focus:border-0 focus:bg-transparent focus:shadow-none disabled:opacity-[0.42] disabled:cursor-not-allowed"
               onChange={(event) => {
                 setText(event.target.value);
                 setMention(matchMention(event.target.value, event.target.selectionStart ?? event.target.value.length));
@@ -1153,32 +1152,35 @@ export function Composer({ snapshot, pendingFiles, editingMessage, onRemoveFile,
               onPaste={handlePaste}
             />
           </div>
-          <div className="grid min-h-[42px] grid-cols-[minmax(0,1fr)_auto] items-center gap-[7px] px-[7px] pt-1 pb-[7px]">
-            <div className="flex flex-nowrap items-center gap-0.5">
-              <div className="inline-grid grid-cols-[repeat(2,auto)] gap-0.5 rounded-[6px] border border-line p-0.5" role="group" aria-label="Agent 工作模式">
+          <div className="flex items-center justify-between gap-2 px-2 pb-2 pt-1.5">
+            <div className="flex min-w-0 flex-nowrap items-center gap-1">
+              <div className="inline-grid flex-none grid-cols-[repeat(2,auto)] gap-px rounded-[7px] border border-line bg-muted p-0.5" role="group" aria-label="Agent 工作模式">
                 <button
-                  className={`inline-flex min-h-[25px] items-center gap-[5px] rounded-[6px] border-0 bg-transparent px-2 text-[12px] font-medium cursor-pointer transition-[background-color,color,box-shadow] duration-[var(--duration-fast)] enabled:hover:bg-glass-hover enabled:hover:text-primary max-compact:min-h-[27px] max-compact:px-[7px] ${planReadOnly ? 'bg-[color-mix(in_srgb,var(--warning)_16%,var(--bg-elevated))]! text-[color-mix(in_srgb,var(--warning)_86%,var(--text-primary))]! shadow-[var(--shadow-inset)]' : 'text-dim'}`}
+                  className={`inline-flex min-h-[26px] flex-none items-center gap-[5px] whitespace-nowrap rounded-[5px] border-0 bg-transparent px-2 text-[12px] font-medium cursor-pointer transition-[background-color,color] duration-[var(--duration-fast)] enabled:hover:text-primary max-compact:px-1.5 ${planReadOnly ? 'bg-[color-mix(in_srgb,var(--warning)_16%,var(--bg-elevated))]! text-[color-mix(in_srgb,var(--warning)_86%,var(--text-primary))]!' : 'text-dim'}`}
                   type="button"
                   aria-pressed={planReadOnly}
                   disabled={snapshot.isStreaming || snapshot.sessionSwitching}
                   onClick={() => void controller.enterPlan()}
-                ><ClipboardList size={12} aria-hidden="true" />计划</button>
+                ><ClipboardList size={12} aria-hidden="true" /><span>计划</span></button>
                 <button
-                  className={`inline-flex min-h-[25px] items-center gap-[5px] rounded-[6px] border-0 bg-transparent px-2 text-[12px] font-medium cursor-pointer transition-[background-color,color,box-shadow] duration-[var(--duration-fast)] enabled:hover:bg-glass-hover enabled:hover:text-primary max-compact:min-h-[27px] max-compact:px-[7px] ${!planReadOnly ? 'bg-accent-subtle! text-accent-text! shadow-[var(--shadow-inset)]' : 'text-dim'}`}
+                  className={`inline-flex min-h-[26px] flex-none items-center gap-[5px] whitespace-nowrap rounded-[5px] border-0 bg-transparent px-2 text-[12px] font-medium cursor-pointer transition-[background-color,color] duration-[var(--duration-fast)] enabled:hover:text-primary max-compact:px-1.5 ${!planReadOnly ? 'bg-accent-subtle! text-accent-text!' : 'text-dim'}`}
                   type="button"
                   aria-pressed={!planReadOnly}
                   disabled={snapshot.isStreaming || snapshot.sessionSwitching}
                   onClick={() => void controller.enterBuild()}
-                ><Hammer size={12} aria-hidden="true" />构建</button>
+                ><Hammer size={12} aria-hidden="true" /><span>构建</span></button>
               </div>
-              <button className="static inline-flex h-[29px] w-[29px] flex-none items-center justify-center rounded-md border border-transparent bg-transparent text-secondary cursor-pointer hover:border-line hover:bg-glass-hover hover:text-primary" type="button" title="命令（Ctrl+K）" aria-label="打开命令" onClick={onOpenCommands}><Plus size={16} /></button>
-              <button className="static inline-flex h-[29px] w-[29px] flex-none items-center justify-center rounded-md border border-transparent bg-transparent text-secondary cursor-pointer hover:border-line hover:bg-glass-hover hover:text-primary" type="button" title="添加图片" aria-label="添加图片" onClick={() => imageInputRef.current?.click()}><ImageIcon size={16} /></button>
+              <span className="mx-0.5 h-4 w-px flex-none bg-line" aria-hidden="true" />
+              <button className="static inline-flex h-7 w-7 flex-none items-center justify-center rounded-[6px] border border-transparent bg-transparent text-secondary cursor-pointer transition-[color,background-color,border-color,transform] duration-[var(--duration-fast)] hover:border-line hover:bg-glass-hover hover:text-primary active:scale-[0.94]" type="button" title="命令（Ctrl+K）" aria-label="打开命令" onClick={onOpenCommands}><Plus size={16} /></button>
+              <button className="static inline-flex h-7 w-7 flex-none items-center justify-center rounded-[6px] border border-transparent bg-transparent text-secondary cursor-pointer transition-[color,background-color,border-color,transform] duration-[var(--duration-fast)] hover:border-line hover:bg-glass-hover hover:text-primary active:scale-[0.94]" type="button" title="添加图片" aria-label="添加图片" onClick={() => imageInputRef.current?.click()}><ImageIcon size={16} /></button>
               <input ref={imageInputRef} type="file" accept="image/*" multiple hidden onChange={(event: ChangeEvent<HTMLInputElement>) => { if (event.target.files) void addFiles(event.target.files); event.target.value = ''; }} />
-              {recognitionRef.current || window.SpeechRecognition || window.webkitSpeechRecognition ? <button className={`static inline-flex h-[29px] w-[29px] flex-none items-center justify-center rounded-md border border-transparent bg-transparent text-secondary cursor-pointer hover:border-line hover:bg-glass-hover hover:text-primary${recording ? ' text-error! animate-[workbenchPulse_1.4s_ease-in-out_infinite]' : ''}`} type="button" title={recording ? '停止录音' : '语音输入'} onClick={toggleRecording}><Mic size={16} /></button> : null}
-              <div className="relative ml-auto flex-none" ref={optimizeRef}>
+              {recognitionRef.current || window.SpeechRecognition || window.webkitSpeechRecognition ? <button className={`static inline-flex h-7 w-7 flex-none items-center justify-center rounded-[6px] border border-transparent bg-transparent text-secondary cursor-pointer transition-[color,background-color,border-color,transform] duration-[var(--duration-fast)] hover:border-line hover:bg-glass-hover hover:text-primary active:scale-[0.94]${recording ? ' text-error! animate-[workbenchPulse_1.4s_ease-in-out_infinite]' : ''}`} type="button" title={recording ? '停止录音' : '语音输入'} aria-label={recording ? '停止录音' : '语音输入'} onClick={toggleRecording}><Mic size={16} /></button> : null}
+            </div>
+            <div className="flex flex-none items-center gap-1">
+              <div className="relative flex-none" ref={optimizeRef}>
                 <div className="inline-flex items-center">
                   <button
-                    className={`static inline-flex h-[29px] w-auto flex-none items-center justify-center gap-[5px] rounded-l-md border border-transparent bg-transparent pr-1 pl-2 text-[11px] text-secondary cursor-pointer hover:border-line hover:bg-glass-hover hover:text-primary disabled:cursor-not-allowed disabled:opacity-[0.42] disabled:hover:border-transparent disabled:hover:bg-transparent max-compact:w-[30px] max-compact:p-0 max-compact:[&>span]:hidden${optimizing ? ' text-accent-text!' : ''}`}
+                    className={`static inline-flex h-7 w-auto flex-none items-center justify-center gap-[5px] whitespace-nowrap rounded-l-[6px] border border-transparent bg-transparent pl-1.5 pr-1 text-[12px] text-secondary cursor-pointer transition-[color,background-color,border-color] duration-[var(--duration-fast)] hover:border-line hover:bg-glass-hover hover:text-primary disabled:cursor-not-allowed disabled:opacity-[0.42] disabled:hover:border-transparent disabled:hover:bg-transparent max-compact:w-7 max-compact:justify-center max-compact:p-0 max-compact:[&>span]:hidden${optimizing ? ' text-accent-text!' : ''}`}
                     type="button"
                     title={optimizing ? '正在优化输入…' : activeOptimizeTemplate ? `AI 优化输入 · /${activeOptimizeTemplate.name}` : 'AI 优化输入'}
                     aria-label={activeOptimizeTemplate ? `AI 优化输入（/${activeOptimizeTemplate.name}）` : 'AI 优化输入'}
@@ -1186,11 +1188,11 @@ export function Composer({ snapshot, pendingFiles, editingMessage, onRemoveFile,
                     disabled={optimizing || !text.trim()}
                     onClick={() => void optimizeDraft()}
                   >
-                    {optimizing ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Sparkles size={16} aria-hidden="true" />}
-                    <span className="max-w-[96px] overflow-hidden text-ellipsis whitespace-nowrap">{activeOptimizeTemplate ? activeOptimizeTemplate.name : '优化'}</span>
+                    {optimizing ? <LoaderCircle size={15} className="animate-spin" aria-hidden="true" /> : <Sparkles size={15} aria-hidden="true" />}
+                    <span className="max-w-[96px] overflow-hidden text-ellipsis whitespace-nowrap max-compact:hidden">{activeOptimizeTemplate ? activeOptimizeTemplate.name : '优化'}</span>
                   </button>
                   <button
-                    className="static inline-flex h-[29px] w-[18px] flex-none items-center justify-center rounded-r-md border border-transparent bg-transparent text-secondary cursor-pointer hover:border-line hover:bg-glass-hover hover:text-primary"
+                    className="static inline-flex h-7 w-[16px] flex-none items-center justify-center rounded-r-[6px] border border-transparent bg-transparent text-secondary cursor-pointer transition-[color,background-color,border-color] duration-[var(--duration-fast)] hover:border-line hover:bg-glass-hover hover:text-primary max-compact:hidden"
                     type="button"
                     title="选择优化方式"
                     aria-label="选择优化方式"
@@ -1212,21 +1214,12 @@ export function Composer({ snapshot, pendingFiles, editingMessage, onRemoveFile,
                 options={thinkingOptions}
                 onChange={(level) => void controller.setThinkingLevel(level)}
               />
-            </div>
-            <div className="hidden">
-              <button className="workspace-chip inline-flex h-7 min-w-0 flex-none items-center gap-[5px] rounded-[6px] border border-transparent bg-transparent px-2 text-dim cursor-pointer hover:border-line hover:bg-glass-hover hover:text-secondary" type="button" title={snapshot.selectedSessionFile || '当前会话：新会话'}>
-                <FileIcon size={13} className="flex-none opacity-70" />
-                <span className="overflow-hidden max-w-[180px] text-secondary text-ellipsis whitespace-nowrap max-compact:max-w-[26vw]">{snapshot.selectedSessionTitle || '新会话'}</span>
-                <span className="hidden">{snapshot.selectedSessionFile || ''}</span>
-              </button>
-            </div>
-            <div className="flex items-center gap-1">
-              {!snapshot.isStreaming ? <button id="send-btn" className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-[8px] border-0 bg-accent-strong text-white shadow-[0_7px_16px_var(--accent-glow)] cursor-pointer transition-[background-color,transform] duration-[var(--duration-fast)] hover:bg-accent-hover hover:-translate-y-px disabled:opacity-[0.42] disabled:cursor-not-allowed" type="submit" title="发送消息" aria-label="发送消息"><ArrowUp size={16} /></button> : <button id="abort-btn" className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-[8px] border-0 bg-error text-white shadow-[0_7px_16px_var(--accent-glow)] cursor-pointer transition-[background-color,transform] duration-[var(--duration-fast)] hover:bg-accent-hover hover:-translate-y-px disabled:opacity-[0.42] disabled:cursor-not-allowed" type="button" title="停止生成（Esc）" aria-label="停止生成" onClick={() => controller.abort()}><Square size={13} className="fill-current" /></button>}
+              {!snapshot.isStreaming ? <button id="send-btn" className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-[7px] border-0 bg-accent-strong text-white cursor-pointer transition-[background-color,transform] duration-[var(--duration-fast)] hover:bg-accent-hover active:scale-[0.94] disabled:opacity-[0.42] disabled:cursor-not-allowed" type="submit" title="发送消息" aria-label="发送消息"><ArrowUp size={16} /></button> : <button id="abort-btn" className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-[7px] border-0 bg-error text-white cursor-pointer transition-[background-color,transform] duration-[var(--duration-fast)] hover:brightness-110 active:scale-[0.94] disabled:opacity-[0.42] disabled:cursor-not-allowed" type="button" title="停止生成（Esc）" aria-label="停止生成" onClick={() => controller.abort()}><Square size={12} className="fill-current" /></button>}
             </div>
           </div>
         </form>
       </div>
-      <div className="mt-2 text-center text-[11px] text-ghost max-compact:hidden">Enter 发送 · Shift+Enter 换行 · 内容可能存在错误，请检查重要信息</div>
+      <div className="mt-2.5 text-center text-[12px] text-dim max-compact:hidden">Enter 发送 · Shift+Enter 换行 · 内容可能存在错误，请检查重要信息</div>
     </div>
   );
 }
@@ -1311,18 +1304,18 @@ export function CommandPalette({ open, onClose, onToggleSidebar, onToggleFiles, 
   return (
     <>
       <div className="fixed inset-0 z-[500] bg-[rgba(3,5,9,0.6)] [backdrop-filter:blur(4px)]" onClick={onClose} />
-      <div className="fixed left-1/2 top-[14vh] z-[510] w-[min(600px,calc(100vw_-_32px))] max-h-[min(620px,72vh)] -translate-x-1/2 overflow-hidden rounded-[12px] border border-line-hover bg-elevated shadow-lg animate-[paletteEnter_var(--duration)_var(--ease)] max-compact:top-[8vh]" role="dialog" aria-modal="true" aria-label="命令面板" ref={dialogRef}>
-        <label className="flex h-[54px] items-center gap-2.5 border-b border-b-line px-[15px] text-dim"><Search size={17} /><input ref={inputRef} type="search" placeholder="搜索命令…" className="h-full flex-1 border-0 bg-transparent text-[13px] text-primary outline-none" value={query} onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }} onKeyDown={(event) => {
+      <div className="fixed left-1/2 top-[12vh] z-[510] flex max-h-[min(600px,72vh)] w-[min(620px,calc(100vw_-_32px))] -translate-x-1/2 flex-col overflow-hidden rounded-[12px] border border-line-hover bg-elevated shadow-lg animate-[paletteEnter_var(--duration)_var(--ease)] max-compact:top-[8vh]" role="dialog" aria-modal="true" aria-label="命令面板" ref={dialogRef}>
+        <label className="flex h-[56px] flex-none items-center gap-3 border-b border-b-line px-4 text-dim"><Search size={16} /><input ref={inputRef} type="search" placeholder="搜索命令…" className="h-full flex-1 border-0 bg-transparent text-[14px] text-primary outline-none" value={query} onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }} onKeyDown={(event) => {
           if (event.key === 'ArrowDown') { event.preventDefault(); setActiveIndex((value) => Math.min(visible.length - 1, value + 1)); }
           if (event.key === 'ArrowUp') { event.preventDefault(); setActiveIndex((value) => Math.max(0, value - 1)); }
           if (event.key === 'Enter') { event.preventDefault(); run(); }
           if (event.key === 'Escape') { event.preventDefault(); onClose(); }
         }} /><kbd>Esc</kbd></label>
-        <div className="px-3.5 pt-2.5 pb-[5px] text-[11px] font-medium text-dim">可用命令</div>
-        <div className="max-h-[calc(min(620px,72vh)_-_110px)] overflow-auto px-[7px] pt-1 pb-2">
-          {visible.length ? visible.map((command, index) => { const IconComponent = command.icon; return <button className={`grid w-full min-h-[50px] grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-[9px] rounded-[8px] border-0 bg-transparent px-[9px] py-[7px] text-left text-inherit cursor-pointer${index === activeIndex ? ' bg-accent-subtle!' : ''} hover:bg-accent-subtle`} type="button" key={command.label} onMouseEnter={() => setActiveIndex(index)} onClick={() => run(index)}><span className="grid h-[30px] w-[30px] place-items-center rounded-lg bg-muted text-[13px]"><IconComponent size={14} /></span><span><span className="text-[12px] font-medium text-primary">{command.label}</span><span className="block text-[11px] text-dim">{command.description}</span></span>{command.shortcut ? <kbd className="text-dim">{command.shortcut}</kbd> : <span />}</button>; }) : <div className="px-5 py-9 text-center text-dim">没有匹配的命令</div>}
+        <div className="flex-none px-4 pb-1.5 pt-3 text-[12px] font-medium text-dim">可用命令</div>
+        <div className="min-h-0 flex-auto overflow-auto px-2 pb-2">
+          {visible.length ? visible.map((command, index) => { const IconComponent = command.icon; return <button className={`grid w-full min-h-[46px] grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-3 rounded-[8px] border-0 bg-transparent px-2.5 py-2 text-left text-inherit cursor-pointer transition-colors duration-[var(--duration-fast)]${index === activeIndex ? ' bg-accent-subtle!' : ''} hover:bg-accent-subtle`} type="button" key={command.label} onMouseEnter={() => setActiveIndex(index)} onClick={() => run(index)}><span className={`grid h-[30px] w-[30px] place-items-center rounded-[7px] border border-line bg-muted ${index === activeIndex ? 'border-[color-mix(in_srgb,var(--accent)_32%,var(--border))] text-accent-text' : 'text-secondary'}`}><IconComponent size={14} /></span><span className="flex min-w-0 flex-col gap-[3px]"><span className="overflow-hidden text-[13px] font-medium leading-[1.3] text-primary text-ellipsis whitespace-nowrap">{command.label}</span><span className="overflow-hidden text-[12px] leading-[1.3] text-dim text-ellipsis whitespace-nowrap">{command.description}</span></span>{command.shortcut ? <kbd className="text-dim">{command.shortcut}</kbd> : <span />}</button>; }) : <div className="px-5 py-9 text-center text-[13px] text-dim">没有匹配的命令</div>}
         </div>
-        <div className="flex gap-[15px] border-t border-t-line px-3.5 py-2 text-[11px] text-dim"><span><ArrowUp size={10} className="inline-block align-[-1px]" /><ArrowDown size={10} className="inline-block align-[-1px]" /> 选择</span><span>Enter 执行</span><span>Ctrl+/ 查看全部快捷键</span></div>
+        <div className="flex flex-none gap-4 border-t border-t-line px-4 py-2.5 text-[12px] text-dim"><span><ArrowUp size={10} className="inline-block align-[-1px]" /><ArrowDown size={10} className="inline-block align-[-1px]" /> 选择</span><span>Enter 执行</span><span>Ctrl+/ 查看全部快捷键</span></div>
       </div>
     </>
   );
@@ -1343,7 +1336,7 @@ export function ToastRegion() {
   const icons: Record<string, LucideIcon> = { success: CircleCheck, error: CircleAlert, warning: TriangleAlert, info: Info };
   return (
     <div className="pointer-events-none fixed bottom-[18px] right-[18px] z-[1000] flex w-[min(360px,calc(100vw_-_36px))] flex-col gap-2" aria-live="polite" aria-atomic="true">
-      {toasts.map((toast) => { const ToastIcon = icons[toast.type || 'info']; return <div className={`pointer-events-auto grid grid-cols-[20px_1fr_auto] items-start gap-[9px] rounded-[12px] border border-line-hover bg-elevated px-3 py-[11px] text-secondary shadow-lg animate-[toastEnter_var(--duration)_var(--ease)] ${toast.type || 'info'}`} key={toast.id}><span className={`${toast.type === 'success' ? 'text-success' : toast.type === 'error' ? 'text-error' : toast.type === 'warning' ? 'text-warning' : 'text-dim'}`}><ToastIcon size={13} /></span><span><span className="text-[11px] font-medium text-primary">{toast.title}</span>{toast.message ? <span className="mt-0.5 block text-[11px] text-dim">{toast.message}</span> : null}</span><button className="inline-flex h-[22px] w-[22px] flex-none items-center justify-center rounded-md border-0 bg-transparent p-0 text-dim cursor-pointer hover:bg-glass-hover hover:text-primary" type="button" aria-label="关闭通知" onClick={() => setToasts((current) => current.filter((item) => item.id !== toast.id))}><X size={12} /></button></div>; })}
+      {toasts.map((toast) => { const ToastIcon = icons[toast.type || 'info']; return <div className={`pointer-events-auto grid grid-cols-[20px_1fr_auto] items-start gap-[9px] rounded-[12px] border border-line-hover bg-elevated px-3 py-[11px] text-secondary shadow-lg animate-[toastEnter_var(--duration)_var(--ease)] ${toast.type || 'info'}`} key={toast.id}><span className={`${toast.type === 'success' ? 'text-success' : toast.type === 'error' ? 'text-error' : toast.type === 'warning' ? 'text-warning' : 'text-dim'}`}><ToastIcon size={13} /></span><span><span className="text-[13px] font-medium text-primary">{toast.title}</span>{toast.message ? <span className="mt-0.5 block text-[12px] leading-[1.45] text-dim">{toast.message}</span> : null}</span><button className="inline-flex h-[22px] w-[22px] flex-none items-center justify-center rounded-md border-0 bg-transparent p-0 text-dim cursor-pointer hover:bg-glass-hover hover:text-primary" type="button" aria-label="关闭通知" onClick={() => setToasts((current) => current.filter((item) => item.id !== toast.id))}><X size={12} /></button></div>; })}
     </div>
   );
 }
@@ -1379,12 +1372,12 @@ export function ExtensionDialog({ request }: { request: ExtensionUiRequest | nul
         {request.message ? <div className="mt-2 text-secondary">{request.message}</div> : null}
         {request.method === 'select' ? <div className="mt-3.5 grid gap-1.5">{(request.options || []).map((option) => <button className="w-full rounded-[8px] border border-line bg-panel px-[11px] py-2.5 text-left text-secondary cursor-pointer hover:border-line-hover hover:bg-muted hover:text-primary" type="button" key={optionLabel(option)} onClick={() => controller.respondToExtension(request, { value: optionValue(option) })}>{optionLabel(option)}</button>)}</div> : null}
         {request.method === 'input' ? <input ref={fieldRef as React.RefObject<HTMLInputElement>} className="mt-3.5 w-full rounded-[8px] border border-line bg-panel px-2.5 py-[9px] text-primary outline-0 focus:border-accent focus:shadow-[0_0_0_3px_var(--accent-subtle)]" type="text" placeholder={String(request.placeholder || '')} value={value} onChange={(event) => setValue(event.target.value)} /> : null}
-        {request.method === 'editor' ? <textarea ref={fieldRef as React.RefObject<HTMLTextAreaElement>} className="mt-3.5 min-h-[140px] w-full resize-y rounded-[8px] border border-line bg-panel px-2.5 py-[9px] font-mono text-[11px] leading-[1.55] text-primary outline-0 focus:border-accent focus:shadow-[0_0_0_3px_var(--accent-subtle)]" value={value} onChange={(event) => setValue(event.target.value)} /> : null}
+        {request.method === 'editor' ? <textarea ref={fieldRef as React.RefObject<HTMLTextAreaElement>} className="mt-3.5 min-h-[140px] w-full resize-y rounded-[8px] border border-line bg-panel px-2.5 py-[9px] font-mono text-[12px] leading-[1.55] text-primary outline-0 focus:border-accent focus:shadow-[0_0_0_3px_var(--accent-subtle)]" value={value} onChange={(event) => setValue(event.target.value)} /> : null}
         <div className="mt-4 flex justify-end gap-2">
           {request.method !== 'notify' ? <button className="min-h-[34px] min-w-[76px] rounded-lg border border-line bg-panel px-[13px] text-secondary cursor-pointer enabled:hover:border-line-hover enabled:hover:bg-muted enabled:hover:text-primary disabled:cursor-not-allowed disabled:opacity-45" type="button" onClick={() => request.method === 'confirm' ? controller.respondToExtension(request, { confirmed: false }) : cancel()}>取消</button> : null}
           {request.method === 'confirm' ? <button className={`min-h-[34px] min-w-[76px] rounded-lg px-[13px] text-white cursor-pointer enabled:hover:border-line-hover enabled:hover:bg-muted enabled:hover:text-primary disabled:cursor-not-allowed disabled:opacity-45 ${request.destructive ? 'border-error bg-error' : 'border-accent bg-accent'}`} type="button" onClick={() => controller.respondToExtension(request, { confirmed: true })}>确认</button> : null}
-          {request.method === 'input' || request.method === 'editor' ? <button className="min-h-[34px] min-w-[76px] rounded-lg border border-accent bg-accent px-[13px] text-white cursor-pointer enabled:hover:border-line-hover enabled:hover:bg-muted enabled:hover:text-primary disabled:cursor-not-allowed disabled:opacity-45" type="button" onClick={() => controller.respondToExtension(request, value ? { value } : { cancelled: true })}>{request.method === 'editor' ? '保存' : '提交'}</button> : null}
-          {request.method === 'notify' ? <button className="min-h-[34px] min-w-[76px] rounded-lg border border-accent bg-accent px-[13px] text-white cursor-pointer enabled:hover:border-line-hover enabled:hover:bg-muted enabled:hover:text-primary disabled:cursor-not-allowed disabled:opacity-45" type="button" onClick={() => controller.respondToExtension(request, { acknowledged: true })}>知道了</button> : null}
+          {request.method === 'input' || request.method === 'editor' ? <button className="min-h-[34px] min-w-[76px] rounded-lg border border-accent-strong bg-accent-strong px-[13px] text-white cursor-pointer enabled:hover:border-accent-hover enabled:hover:bg-muted enabled:hover:text-primary disabled:cursor-not-allowed disabled:opacity-45" type="button" onClick={() => controller.respondToExtension(request, value ? { value } : { cancelled: true })}>{request.method === 'editor' ? '保存' : '提交'}</button> : null}
+          {request.method === 'notify' ? <button className="min-h-[34px] min-w-[76px] rounded-lg border border-accent-strong bg-accent-strong px-[13px] text-white cursor-pointer enabled:hover:border-accent-hover enabled:hover:bg-muted enabled:hover:text-primary disabled:cursor-not-allowed disabled:opacity-45" type="button" onClick={() => controller.respondToExtension(request, { acknowledged: true })}>知道了</button> : null}
         </div>
       </div>
     </div>

@@ -16,7 +16,8 @@
   参考系是 Linear / Raycast 那一类工具，不是营销落地页。
 - **情绪**：安静、精确、不喧哗。界面里**没有**装饰性纹理、发光、渐变、
   毛玻璃——所有视觉重量都由内容和留白承担。
-- **密度**：中高密度。字号 11–13px 为主，行高 1.5–1.65，单行省略是常态。
+- **密度**：中高密度。字号 12–14px 为主，行高 1.5–1.65，单行省略是常态。
+  **12px 是文字下限**：比它更小的文字在 100% 缩放的桌面窗口里不可读。
 - **圆角语言**：三档。控件 6px、输入框与按钮 8px、卡片与浮层 12px。
   圆形仅用于状态点、开关、pill 徽章。
 
@@ -30,24 +31,29 @@
 
 | 工具类 | 变量 | 暗色 | 浅色 | 角色 |
 |---|---|---|---|---|
-| `bg-solid` `bg-canvas` `bg-sidebar` | `--bg-app` | `#0a0b0e` | `#fbfbfa` | 应用最底色。**画布、侧栏、body 是同一个平面**，靠 1px 分隔线区分 |
-| `bg-panel` | `--bg-surface` | `#111318` | `#ffffff` | 面板、卡片、输入框、工具卡 |
-| `bg-elevated` `bg-frosted` | `--bg-overlay` | `#181a20` | `#ffffff` | 下拉、弹窗、命令面板、toast |
-| `bg-muted` | `--bg-muted` | `#1a1c22` | `#f2f2f0` | 次级按钮底、代码内联底、计数徽章 |
+| `bg-solid` `bg-canvas` `bg-sidebar` | `--bg-app` | `#0a0b0e` | `#f7f7f4` | 应用最底色。**画布、侧栏、body 是同一个平面**，靠 1px 分隔线区分 |
+| `bg-panel` | `--bg-surface` | `#12141a` | `#ffffff` | 面板、卡片、输入框、工具卡 |
+| `bg-elevated` `bg-frosted` | `--bg-overlay` | `#191c23` | `#ffffff` | 下拉、弹窗、命令面板、toast |
+| `bg-muted` | `--bg-muted` | `#1a1c22` | `#efefea` | 次级按钮底、代码内联底、计数徽章 |
 
 ### 文字阶梯
 
 | 工具类 | 暗色 | 浅色 | 角色 |
 |---|---|---|---|
 | `text-primary` | `#f7f8f8` | `#16181d` | 正文、标题 |
-| `text-secondary` | `#b0b7c4` | `#5b6273` | 次要文字、说明 |
-| `text-dim` | `#7e8798` | `#858c9c` | 标签、占位、meta |
-| `text-ghost` | `#545c6a` | `#b6bcc7` | 最弱层级（序号、计数） |
+| `text-secondary` | `#b7becb` | `#4f5666` | 次要文字、说明 |
+| `text-dim` | `#8b93a3` | `#646b7c` | 标签、占位、meta |
+| `text-ghost` | `#5f6878` | `#9aa1b0` | 最弱层级（序号、计数、禁用） |
 
 ### 强调色 —— 只允许出现在四处
 
-`--accent: #7b87f0`（浅色 `#5968d7`）/ `--accent-hover` / `--accent-strong`（主按钮底）/
+`--accent: #5b9eff`（浅色 `#2f6cc4`）—— **真正的蓝（OKLCH 约 258°），不是紫**；
+`--accent-strong`（主按钮底，白字 4.9:1）/ `--accent-hover`（主按钮 hover，白字 4.6:1）/
 `--accent-text`（强调色文字）/ `--accent-subtle`（12% 低饱和底）。
+
+分工：`--accent` 只管焦点环、激活竖条、进度这类**信号**，永远不承载白字；
+承载白字的只有 `--accent-strong`。任何色相落在 270°–330°（紫／薰衣草）的强调色
+都视为错误。
 
 允许出现的**唯一**四处：
 
@@ -70,10 +76,10 @@
 
 | 工具类 | 暗色 | 浅色 | 角色 |
 |---|---|---|---|
-| `border-divider` | 6% 白 | 7% 黑 | **结构分隔**：侧栏与画布之间、列表行之间、分区之间 |
-| `border-line` | 8% 白 | 10% 黑 | **控件轮廓**：卡片、输入框、按钮 |
-| `border-line-hover` | 14% 白 | 18% 黑 | hover / focus 时的轮廓 |
-| `border-line-bright` | 22% 白 | 28% 黑 | 需要明确边界时（如终端类工具卡） |
+| `border-divider` | 6% 白 | 8% 黑 | **结构分隔**：侧栏与画布之间、列表行之间、分区之间 |
+| `border-line` | 9% 白 | 13% 黑 | **控件轮廓**：卡片、输入框、按钮 |
+| `border-line-hover` | 16% 白 | 22% 黑 | hover / focus 时的轮廓 |
+| `border-line-bright` | 24% 白 | 32% 黑 | 需要明确边界时（如终端类工具卡） |
 
 ## 3. 排版规则
 
@@ -82,15 +88,16 @@
   一律 `font-mono` + `tabular-nums`。
 - **字重只有两档：400 和 500。** 禁止 600 及以上，禁止 `font-bold` /
   `font-semibold`。层级由**字号 + 灰度**表达，不由粗细表达。
-- **字号只有五档**（含对应工具类）：
+- **字号只有六档**（含对应工具类）：
 
 | 档位 | 值 | 工具类 | 用途 |
 |---|---|---|---|
-| meta | 11px | `text-meta` | 计数、tag、meta 行、时间戳 |
-| secondary | 12px | `text-label` | 标签、说明、次级按钮文字 |
-| body | 13px | `text-ui` | 正文、消息、控件、列表行 |
-| section | 15px | `text-section` | 区块标题、Markdown h1 |
-| page | 22px | `text-page` | 页面标题（`pane-header h2`）、空态标题 |
+| meta | 12px | `text-meta` | 计数、tag、meta 行、时间戳 |
+| secondary | 13px | `text-label` | 标签、说明、次级按钮文字 |
+| body | 14px | `text-ui` | 正文、消息、控件、列表行 |
+| section | 16px | `text-section` | 区块标题、Markdown h2 |
+| page | 26px | `text-page` | 页面标题（`pane-header h2`） |
+| display | 30px | `text-display` | 每屏最多一处：空对话首屏主标题 |
 
 - **禁止 letter-spacing。** 字距恒为 0。层级绝不通过收紧或拉开字距表达。
 - **禁止 `uppercase`。** 界面里不出现全大写微标签（eyebrow）。需要分组标题时

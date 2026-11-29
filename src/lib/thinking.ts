@@ -4,7 +4,7 @@ import type { PiReasoningLevel } from './types';
 export const THINKING_LEVELS: PiReasoningLevel[] = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 
 export const THINKING_LEVEL_LABELS: Record<PiReasoningLevel, string> = {
-  off: '关闭',
+  off: '不思考',
   minimal: '极简',
   low: '低',
   medium: '中',

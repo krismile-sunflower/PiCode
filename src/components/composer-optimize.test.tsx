@@ -91,7 +91,7 @@ describe('Composer AI 优化输入', () => {
   it('sends the draft to the controller and writes the optimized text back', async () => {
     optimizePromptText.mockResolvedValue('优化后的提示词');
     renderComposer();
-    const textarea = screen.getByPlaceholderText('向 Pi 发送消息… 输入 / 查看命令');
+    const textarea = screen.getByPlaceholderText('向 Pi 描述你想做的事… 输入 / 查看命令');
     fireEvent.change(textarea, { target: { value: '帮我修 bug' } });
     fireEvent.click(screen.getByRole('button', { name: 'AI 优化输入' }));
     await waitFor(() => expect(optimizePromptText).toHaveBeenCalledWith('帮我修 bug', undefined));
@@ -106,7 +106,7 @@ describe('Composer AI 优化输入', () => {
   it('keeps the draft untouched when optimization returns nothing', async () => {
     optimizePromptText.mockResolvedValue('');
     renderComposer();
-    const textarea = screen.getByPlaceholderText('向 Pi 发送消息… 输入 / 查看命令');
+    const textarea = screen.getByPlaceholderText('向 Pi 描述你想做的事… 输入 / 查看命令');
     fireEvent.change(textarea, { target: { value: '原始内容' } });
     fireEvent.click(screen.getByRole('button', { name: 'AI 优化输入' }));
     await waitFor(() => expect(optimizePromptText).toHaveBeenCalledWith('原始内容', undefined));
@@ -119,7 +119,7 @@ describe('Composer AI 优化输入', () => {
       () => new Promise<string>((resolve) => { resolveOptimization = resolve; }),
     );
     renderComposer();
-    const textarea = screen.getByPlaceholderText('向 Pi 发送消息… 输入 / 查看命令');
+    const textarea = screen.getByPlaceholderText('向 Pi 描述你想做的事… 输入 / 查看命令');
     fireEvent.change(textarea, { target: { value: '原始' } });
     fireEvent.click(screen.getByRole('button', { name: 'AI 优化输入' }));
     fireEvent.change(textarea, { target: { value: '用户改过的内容' } });
@@ -136,7 +136,7 @@ describe('Composer AI 优化输入', () => {
     // Plain templates are not optimizer instructions and stay out of the menu.
     expect(screen.queryByRole('menuitemradio', { name: '/review' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('menuitemradio', { name: '/polish' }));
-    const textarea = screen.getByPlaceholderText('向 Pi 发送消息… 输入 / 查看命令');
+    const textarea = screen.getByPlaceholderText('向 Pi 描述你想做的事… 输入 / 查看命令');
     fireEvent.change(textarea, { target: { value: '草稿' } });
     fireEvent.click(screen.getByRole('button', { name: 'AI 优化输入（/polish）' }));
     await waitFor(() => expect(optimizePromptText).toHaveBeenCalledWith('草稿', '精简改写，不要扩写：{{input}}'));
@@ -151,7 +151,7 @@ describe('Composer AI 优化输入', () => {
     fireEvent.click(screen.getByRole('button', { name: '选择优化方式' }));
     fireEvent.click(await screen.findByRole('menuitemradio', { name: '默认优化' }));
     expect(screen.getByRole('button', { name: 'AI 优化输入' })).toBeInTheDocument();
-    const textarea = screen.getByPlaceholderText('向 Pi 发送消息… 输入 / 查看命令');
+    const textarea = screen.getByPlaceholderText('向 Pi 描述你想做的事… 输入 / 查看命令');
     fireEvent.change(textarea, { target: { value: '草稿' } });
     fireEvent.click(screen.getByRole('button', { name: 'AI 优化输入' }));
     await waitFor(() => expect(optimizePromptText).toHaveBeenCalledWith('草稿', undefined));
