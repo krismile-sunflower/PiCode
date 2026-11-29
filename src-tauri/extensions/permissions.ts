@@ -158,6 +158,43 @@ export function scopeLabel(toolName: string, input: unknown): string {
   return `本会话内的 ${toolName}`;
 }
 
+/** True when a shell command chains, pipes, redirects, or invokes subshells. */
+export function hasShellComposition(command: unknown): boolean {
+  if (typeof command !== 'string') return false;
+  return /\r|\n|&&|\|\||;|\||(?:^|\s)[12]?>>?|<|\$\(|`/u.test(command);
+}
+
+const highRiskBashPattern =
+  /\b(?:rm\s+(?:-[^\s]*[rf][^\s]*\s+|[^\n]*--(?:recursive|force))|(?:Remove-Item|ri|del|erase)\b[^\n]*(?:-Recurse|-Force|\/s|\/q)|(?:sudo|doas|su\s+-|runas)\b|git\s+(?:push\b[^\n]*(?:--force(?:-with-lease)?|\s-f\b)|reset\s+--hard|clean\s+-[^\s]*f)|(?:curl|wget)\b[^\n]*\|\s*(?:sh|bash|zsh|fish|pwsh|powershell|python|node)\b|(?:chmod\s+(?:-R\s+)?(?:777|a\+[rwx]+)|chown\s+-R)\b|(?:mkfs(?:\.[a-z0-9]+)?|dd\s+if=|diskutil\s+erase|shutdown|reboot|halt|killall\s+-9)\b)/i;
+
+const sensitivePathPattern =
+  /(?:^|[\\/])(?:\.env(?:\.(?!example\b|sample\b|template\b)[\w.-]+)?|\.ssh(?:[\\/]|$)|id_(?:rsa|ed25519|ecdsa|dsa)(?:\.pub)?$|\.aws[\\/]credentials$|\.npmrc$|\.pypirc$|\.netrc$|\.git[\\/](?:config|hooks(?:[\\/]|$))|(?:settings|models)\.json$|secrets?\.[\w.-]+$|credentials\.[\w.-]+$)/i;
+
+/** True for destructive shell commands or mutations to sensitive credential/config paths. */
+export function isHighRiskToolCall(toolName: unknown, input: unknown): boolean {
+  const record = input && typeof input === 'object' ? input as Record<string, unknown> : {};
+  if (toolName === 'bash') {
+    const command = typeof record.command === 'string' ? record.command : '';
+    return highRiskBashPattern.test(command) || sensitivePathPattern.test(command);
+  }
+  if (typeof record.path === 'string' && record.path) {
+    return sensitivePathPattern.test(record.path);
+  }
+  return false;
+}
+
+/**
+ * Session-wide allowances must never cover chained shell commands (otherwise
+ * allowing `git status` would silently permit `git status && rm -rf /`), nor
+ * destructive operations or sensitive config/credential files.
+ */
+export function canAllowForSession(toolName: unknown, input: unknown): boolean {
+  const record = input && typeof input === 'object' ? input as Record<string, unknown> : {};
+  if (toolName === 'bash' && hasShellComposition(record.command)) return false;
+  if (isHighRiskToolCall(toolName, input)) return false;
+  return true;
+}
+
 function isReadOnlyTool(toolName: string): boolean {
   return ['read', 'grep', 'find', 'ls'].includes(toolName);
 }
@@ -747,22 +784,24 @@ Implement the plan in order. As soon as a step is finished, call the ${PLAN_PROG
       return { block: true, reason: `只读模式已阻止 ${event.toolName} 工具。` };
     }
 
+    const allowSession = canAllowForSession(event.toolName, event.input);
     const scope = allowanceScope(allowanceSessionId, event.toolName, event.input);
-    if (sessionAllowances.has(scope)) {
+    if (allowSession && sessionAllowances.has(scope)) {
       auditPermission({ ...auditBase, outcome: 'allowed-session', scope, detail: inputDetail });
       return;
     }
     const sessionChoice = `本会话允许：${scopeLabel(event.toolName, event.input)}`;
+    const options = allowSession ? ['仅允许本次', sessionChoice, '拒绝'] : ['仅允许本次', '拒绝'];
     const choice = await ctx.ui.select(
       `Pi 请求权限\n${actionLabel(event.toolName)}\n${inputDetail}`,
-      ['仅允许本次', sessionChoice, '拒绝'],
+      options,
       { signal: ctx.signal },
     );
     if (choice === '仅允许本次') {
       auditPermission({ ...auditBase, outcome: 'allowed-once', detail: inputDetail });
       return;
     }
-    if (choice === sessionChoice) {
+    if (allowSession && choice === sessionChoice) {
       sessionAllowances.add(scope);
       auditPermission({ ...auditBase, outcome: 'allowed-session', scope, detail: inputDetail });
       return;

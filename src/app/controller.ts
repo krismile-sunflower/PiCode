@@ -143,8 +143,15 @@ export class PiStudioController {
     this.initialized = true;
     document.body.classList.toggle('hide-thinking', !appStore.getSnapshot().showThinking);
 
-    await this.loadProjects();
-    await this.loadSessions();
+    await Promise.all([
+      this.loadProjects(),
+      this.loadSessions(),
+      isDesktop
+        ? invoke<DesktopSettings>('get_desktop_settings')
+            .then((settings) => appStore.update({ settings }))
+            .catch(() => undefined)
+        : Promise.resolve(),
+    ]);
     await this.installDesktopListeners();
 
     if (isDesktop && !window.tauDesktop.instancePort && !window.tauDesktop.instanceId) {
@@ -1597,9 +1604,22 @@ export class PiStudioController {
     }
   }
 
+  private async ensureDesktopSettings(): Promise<DesktopSettings | null> {
+    if (!isDesktop) return null;
+    const cached = appStore.getSnapshot().settings;
+    if (cached) return cached;
+    try {
+      const loaded = await invoke<DesktopSettings>('get_desktop_settings');
+      appStore.update({ settings: loaded });
+      return loaded;
+    } catch {
+      return null;
+    }
+  }
+
   async setPermissionMode(permissionMode: 'ask' | 'read-only' | 'full-access'): Promise<void> {
     if (!isDesktop) return;
-    const current = appStore.getSnapshot().settings;
+    const current = await this.ensureDesktopSettings();
     if (!current) return;
     try {
       const settings = await invoke<DesktopSettings>('save_desktop_settings', {
@@ -1611,9 +1631,9 @@ export class PiStudioController {
         ({
           ask: '写入文件和执行命令前会请求确认。',
           'read-only': 'Pi 只能读取和搜索文件。',
-          'full-access': 'Pi 将直接执行工具操作。',
+          'full-access': 'Pi 将直接执行工具操作，请留意高危命令。',
         } as Record<string, string>)[permissionMode],
-        'success',
+        permissionMode === 'full-access' ? 'warning' : 'success',
       );
     } catch (error) {
       notify('权限设置失败', String(error), 'error');
@@ -1622,7 +1642,7 @@ export class PiStudioController {
 
   async setProjectTrusted(path: string, trusted: boolean): Promise<void> {
     if (!isDesktop || !path) return;
-    const current = appStore.getSnapshot().settings;
+    const current = await this.ensureDesktopSettings();
     if (!current) return;
     const paths = new Set(current.trustedProjectPaths || []);
     if (trusted) paths.add(path);

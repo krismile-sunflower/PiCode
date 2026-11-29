@@ -40,11 +40,12 @@ function CodeBlock({ code, language }: { code: string; language: string }) {
     window.setTimeout(() => setCopied(false), 1500);
   };
   return (
-    <div className="relative my-2 overflow-hidden rounded-[12px] border border-line bg-[var(--code-bg)]">
+    <div className="relative my-2.5 overflow-hidden rounded-[12px] border border-line bg-[var(--code-bg)] [box-shadow:var(--shadow-inset),var(--shadow-sm)]">
       <div className="flex min-h-[34px] items-center justify-between border-b border-[var(--code-chrome-border)] bg-[var(--code-chrome-bg)] px-2.5 text-[12px] leading-none text-[var(--code-chrome-text)] [font-family:var(--app-font-mono)]">
         <span>{language || 'code'}</span>
-        <button className={`rounded-md border-0 bg-transparent px-[7px] py-1 text-inherit [font:inherit] cursor-pointer hover:bg-[var(--code-chrome-hover)] hover:text-[var(--code-chrome-text-hover)]${copied ? ' text-success' : ''}`} type="button" onClick={copy}>
-          {copied ? '已复制' : '复制'}
+        <button className={`inline-flex items-center gap-1 rounded-[6px] border-0 bg-transparent px-2 py-1 text-inherit [font:inherit] cursor-pointer transition-colors duration-[var(--duration-fast)] hover:bg-[var(--code-chrome-hover)] hover:text-[var(--code-chrome-text-hover)]${copied ? ' text-success' : ''}`} type="button" onClick={copy}>
+          {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+          <span>{copied ? '已复制' : '复制'}</span>
         </button>
       </div>
       <pre className="m-0 overflow-x-auto px-3.5 py-[13px] text-[12px] leading-[1.62] text-[var(--code-fg)] [font-family:var(--app-font-mono)] [tab-size:2]">

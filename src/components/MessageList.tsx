@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ExtensionUiRequest, RenderedMessage, TimelineItem, ToolExecution, Usage } from '../lib/types';
 import { isPermissionRequest, permissionRequestDetails } from '../lib/extension-ui';
+import { assessPermissionRisk } from '../lib/permission-risk';
 import { formatTokens, totalContextTokens } from '../lib/utils';
 import {
   applyToolOutcome,
@@ -13,20 +14,28 @@ import {
 } from '../lib/subagents';
 import {
   ArrowDown,
+  ArrowUpRight,
   Brain,
   Bug,
+  Check,
   ChevronRight,
   CircleAlert,
   Copy,
   FileDiff,
+  FileText,
   GitBranch,
   ListTodo,
+  Pencil,
   PenLine,
   RotateCw,
+  Search,
+  ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Telescope,
   Terminal,
   Trash2,
+  Wrench,
 } from 'lucide-react';
 import { confirmDialog } from './ConfirmDialog';
 import { CopyMessageButton, Markdown } from './Markdown';
@@ -52,20 +61,18 @@ function ThinkingBlock({ content, streaming }: { content: string; streaming?: bo
   const [expanded, setExpanded] = useState(Boolean(streaming));
   if (!content) return null;
   return (
-    <div className={`thinking-block w-auto max-w-full mt-0.5 mb-2 overflow-visible text-[12px] text-secondary${streaming ? ' streaming-thinking' : ''}`}>
+    <div className={`thinking-block w-auto max-w-full mt-0.5 mb-2.5 overflow-visible text-[12px] text-thinking-accent-text${streaming ? ' streaming-thinking' : ''}`}>
       <button
         type="button"
-        className={`inline-flex min-h-[26px] items-center gap-1.5 rounded-lg border bg-muted px-2 py-[3px] text-secondary cursor-pointer select-none transition-[color,background-color,border-color] duration-[var(--duration-fast)] hover:border-line-hover hover:bg-elevated hover:text-primary${expanded ? '' : ''}`}
+        className="inline-flex min-h-[26px] items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--thinking-accent)_22%,transparent)] bg-thinking px-2.5 py-0.5 text-thinking-accent-text cursor-pointer select-none transition-[color,background-color,border-color] duration-[var(--duration-fast)] hover:border-[color-mix(in_srgb,var(--thinking-accent)_40%,transparent)] hover:text-primary"
         onClick={() => setExpanded((value) => !value)}
       >
-        <span className={`inline-flex text-dim transition-transform duration-[var(--duration-fast)] ease-[var(--ease)]${expanded ? ' rotate-90' : ''}`}>
-          <ChevronRight size={9} aria-hidden="true" />
-        </span>
-        <span className="inline-flex items-center gap-[5px] text-[12px] font-medium">
-          <Brain size={12} /> 思考过程
-        </span>
+        <ChevronRight size={11} className={`flex-none text-thinking-accent transition-transform duration-[var(--duration-fast)] ease-[var(--ease)]${expanded ? ' rotate-90' : ''}`} aria-hidden="true" />
+        <Brain size={12} className="flex-none text-thinking-accent" aria-hidden="true" />
+        <span className="text-[12px] font-medium">思考过程</span>
+        {streaming ? <span className="h-1.5 w-1.5 flex-none rounded-full bg-thinking-accent animate-[workbenchPulse_1.4s_ease-in-out_infinite]" aria-hidden="true" /> : null}
       </button>
-      <div className={`${expanded ? 'block' : 'hidden'} mt-1.5 mb-1 ml-1 max-w-full border-l-2 border-l-line-hover py-2 pl-3 pr-0 text-[12px] leading-[1.6] font-mono text-secondary whitespace-pre-wrap`}>{content}</div>
+      <div className={`${expanded ? 'block' : 'hidden'} mt-1.5 mb-1 ml-2.5 max-w-full border-l-2 border-l-[color-mix(in_srgb,var(--thinking-accent)_42%,transparent)] py-1.5 pl-3 pr-0 text-[12px] leading-[1.6] font-mono text-dim whitespace-pre-wrap`}>{content}</div>
     </div>
   );
 }
@@ -78,6 +85,7 @@ function Welcome() {
       description: '摸清结构、技术栈与运行方式。',
       prompt: '帮我快速了解这个项目的结构、技术栈和运行方式。',
       icon: Telescope,
+      iconTone: 'border-[color-mix(in_srgb,var(--tool-accent)_28%,var(--border))] bg-[color-mix(in_srgb,var(--tool-accent)_12%,transparent)] text-tool-accent-text',
     },
     {
       id: 'plan',
@@ -85,6 +93,7 @@ function Welcome() {
       description: '先划影响范围，再拆成步骤。',
       prompt: '我想实现一个功能，请先分析影响范围并给出计划。',
       icon: ListTodo,
+      iconTone: 'border-[color-mix(in_srgb,var(--thinking-accent)_28%,var(--border))] bg-[color-mix(in_srgb,var(--thinking-accent)_12%,transparent)] text-thinking-accent-text',
     },
     {
       id: 'debug',
@@ -92,6 +101,7 @@ function Welcome() {
       description: '描述现象，定位原因与修复方向。',
       prompt: '我遇到了一个问题，请帮助我定位原因并提出修复方案。',
       icon: Bug,
+      iconTone: 'border-[color-mix(in_srgb,var(--warning)_28%,var(--border))] bg-[color-mix(in_srgb,var(--warning)_12%,transparent)] text-warning',
     },
   ];
 
@@ -100,23 +110,32 @@ function Welcome() {
   };
 
   return (
-    <section className="relative grid min-h-0 flex-1 place-items-center overflow-auto px-6 py-10" aria-label="开始新会话">
+    <section className="relative grid min-h-0 flex-1 place-items-center overflow-auto bg-[image:var(--canvas-aura)] px-6 py-10" aria-label="开始新会话">
       <div className="relative z-[1] w-[min(100%,var(--composer-max-width))]">
-        <h1 className="m-0 text-center text-[30px] font-medium leading-[1.3] text-primary max-compact:text-[25px]">把想法变成下一步行动。</h1>
+        <div className="mb-4 flex justify-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-panel px-3 py-1 text-[12px] font-medium text-secondary [box-shadow:var(--shadow-inset),var(--shadow-sm)]">
+            <Sparkles size={12} className="flex-none text-accent-text" aria-hidden="true" />
+            <span>PiCode AI Workspace</span>
+          </span>
+        </div>
+        <h1 className="m-0 bg-[image:var(--hero-title-gradient)] bg-clip-text text-center text-[32px] font-medium leading-[1.28] text-transparent max-compact:text-[26px]">把想法变成下一步行动。</h1>
         <p className="mx-auto mt-3 max-w-[520px] text-center text-[14px] leading-[1.65] text-secondary">
           PiCode 在你的仓库里读代码、改文件、跑命令；每处改动都等你确认。
         </p>
-        <div className="mt-8 grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2.5 max-narrow:grid-cols-1 max-narrow:gap-2" aria-label="常用起点">
+        <div className="mt-8 grid grid-cols-[repeat(3,minmax(0,1fr))] gap-3 max-narrow:grid-cols-1 max-narrow:gap-2.5" aria-label="常用起点">
           {starters.map((starter) => (
             <button
-              className="group flex min-h-[104px] flex-col items-start gap-2 rounded-[12px] border border-line bg-panel px-3.5 py-3.5 text-left cursor-pointer transition-[border-color,background-color,transform] duration-[var(--duration-fast)] hover:-translate-y-0.5 hover:border-line-hover hover:bg-elevated active:translate-y-0 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-narrow:min-h-0 max-narrow:flex-row max-narrow:items-center max-narrow:gap-3"
+              className="group relative flex min-h-[112px] flex-col items-start gap-3 rounded-[12px] border border-line bg-panel px-4 py-4 text-left [box-shadow:var(--shadow-inset),var(--shadow-sm)] cursor-pointer transition-[border-color,background-color] duration-[var(--duration-fast)] hover:border-line-hover hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-narrow:min-h-0 max-narrow:flex-row max-narrow:items-center max-narrow:gap-3"
               key={starter.id}
               type="button"
               title={starter.description}
               onClick={() => prefillComposer(starter.prompt)}
             >
-              <span className="grid h-7 w-7 flex-none place-items-center rounded-[8px] border border-line bg-panel text-dim transition-colors duration-[var(--duration-fast)] group-hover:border-[color-mix(in_srgb,var(--accent)_38%,var(--border))] group-hover:text-accent-text" aria-hidden="true">
-                <starter.icon size={14} />
+              <span className="flex w-full items-center justify-between max-narrow:w-auto">
+                <span className={`grid h-8 w-8 flex-none place-items-center rounded-[8px] border transition-transform duration-[var(--duration-fast)] group-hover:scale-105 ${starter.iconTone}`} aria-hidden="true">
+                  <starter.icon size={15} />
+                </span>
+                <ArrowUpRight size={14} className="flex-none text-dim opacity-0 transition-[opacity,transform] duration-[var(--duration-fast)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 max-narrow:hidden" aria-hidden="true" />
               </span>
               <span className="flex min-w-0 flex-col gap-1">
                 <strong className="text-[13px] font-medium leading-[1.35] text-primary">{starter.title}</strong>
@@ -210,8 +229,8 @@ function MessageItem({
     (message.role === 'assistant' || message.role === 'user'),
   );
   return (
-    <div ref={onElementRef} data-role={message.role} data-message-id={message.id} className={`group relative mb-0.5 flex w-full max-w-full min-w-0 shrink-0 flex-col items-start${turnStart ? ' mt-5 max-compact:mt-4' : ''}${message.role === 'user' ? ' w-auto max-w-[min(78%,680px)] max-compact:max-w-[88%] items-end self-end' : ' self-start'}${message.history ? '' : ' animate-[messageEnter_var(--duration-fast)_var(--ease)]'}`}>
-      <div className={`message-content max-w-full min-w-0 text-[14px] leading-[1.75] text-primary [overflow-wrap:anywhere] break-words${message.role === 'user' ? ' rounded-[12px_12px_3px_12px] border border-[color-mix(in_srgb,var(--accent)_26%,transparent)] bg-user-bubble px-3.5 py-2.5 font-medium whitespace-pre-wrap text-user-bubble-text shadow-[0_8px_20px_rgba(3,5,12,0.12)]' : ' w-full max-w-none pr-2'}${message.streaming ? ' streaming' : ''}`}>
+    <div ref={onElementRef} data-role={message.role} data-message-id={message.id} className={`group relative mb-0.5 flex w-full max-w-full min-w-0 shrink-0 flex-col items-start${turnStart ? ' mt-6 max-compact:mt-4' : ''}${message.role === 'user' ? ' w-auto max-w-[min(78%,680px)] max-compact:max-w-[88%] items-end self-end' : ' self-start'}${message.history ? '' : ' animate-[messageEnter_var(--duration-fast)_var(--ease)]'}`}>
+      <div className={`message-content max-w-full min-w-0 text-[14px] leading-[1.75] text-primary [overflow-wrap:anywhere] break-words${message.role === 'user' ? ' rounded-[12px] border border-user-bubble-border bg-user-bubble px-4 py-2.5 font-normal whitespace-pre-wrap text-user-bubble-text [box-shadow:var(--shadow-inset),var(--shadow-sm)]' : ' w-full max-w-none pr-2'}${message.streaming ? ' streaming' : ''}`}>
         {message.role === 'assistant' && message.thinking ? (
           <ThinkingBlock content={message.thinking} streaming={message.streaming} />
         ) : null}
@@ -317,6 +336,14 @@ function argumentPreview(args: Record<string, unknown>): string {
 
 function isTerminalToolName(name: string): boolean {
   return /(?:command|terminal|shell|powershell|bash|exec|run)/i.test(name);
+}
+
+function toolMetaFor(name: string) {
+  if (isTerminalToolName(name)) return { icon: Terminal, tone: 'text-tool-accent' };
+  if (/^(?:edit|write|write_file|patch|apply_patch|multiedit|notebookedit)/i.test(name)) return { icon: Pencil, tone: 'text-warning' };
+  if (/(?:search|grep|glob|find|rg|ripgrep|list|ls)/i.test(name)) return { icon: Search, tone: 'text-thinking-accent' };
+  if (/(?:read|view|cat|file|open)/i.test(name)) return { icon: FileText, tone: 'text-accent-text' };
+  return { icon: Wrench, tone: 'text-dim' };
 }
 
 /**
@@ -460,7 +487,7 @@ function SubagentCard({ tool }: { tool: ToolExecution }) {
   return (
     <div className={`w-full shrink-0 my-[3px] overflow-hidden rounded-[8px] border bg-tool text-secondary transition-[border-color] duration-[var(--duration-fast)] hover:border-line-hover${tool.history ? '' : ' animate-[messageEnter_var(--duration-fast)_var(--ease)]'}${running ? ' border-accent' : ' border-line'}`} data-tool-call-id={tool.toolCallId}>
       <div
-        className="group/header flex min-h-[38px] items-center justify-between gap-2.5 px-[9px] py-[7px] cursor-pointer hover:"
+        className="group/header flex min-h-[36px] items-center justify-between gap-2.5 px-2.5 py-1.5 cursor-pointer transition-colors duration-[var(--duration-fast)] hover:bg-glass-hover"
         role="button"
         tabIndex={0}
         onClick={() => setExpanded((value) => !value)}
@@ -472,21 +499,27 @@ function SubagentCard({ tool }: { tool: ToolExecution }) {
         }}
       >
         <span className="flex min-w-0 items-center gap-[7px]">
-          <span className={`inline-flex text-ghost transition-transform duration-[var(--duration-fast)]${expanded ? ' rotate-90' : ''}`}>
-            <ChevronRight size={9} aria-hidden="true" />
-          </span>
-          <Brain size={13} className="flex-none text-accent-text" />
-          <span className="flex-none font-mono text-[12px] leading-[1.4] font-medium text-accent-text">子代理</span>
+          <ChevronRight size={11} className={`flex-none text-ghost transition-transform duration-[var(--duration-fast)]${expanded ? ' rotate-90' : ''}`} aria-hidden="true" />
+          <Brain size={13} className="flex-none text-accent-text" aria-hidden="true" />
+          <span className="flex-none font-mono text-[12px] leading-[1.4] font-medium text-primary">子代理</span>
           <span className="flex-none text-[12px] text-secondary">{subagentModeLabel(run)}</span>
           {run.async ? <span className="flex-none rounded-full border border-line px-1.5 py-px text-[12px] text-dim">后台</span> : null}
           {run.timedOut ? <span className="flex-none rounded-full border border-[color-mix(in_srgb,var(--warning)_32%,var(--border))] px-1.5 py-px text-[12px] text-warning">超时</span> : null}
           {run.stopped ? <span className="flex-none rounded-full border border-[color-mix(in_srgb,var(--warning)_32%,var(--border))] px-1.5 py-px text-[12px] text-warning">已停止</span> : null}
         </span>
-        <span className="flex min-w-0 items-center gap-[7px]">
+        <span className="flex min-w-0 items-center gap-2">
           {summary.length ? <span className="overflow-hidden text-[12px] text-dim text-ellipsis whitespace-nowrap">{summary.join(' · ')}</span> : null}
-          <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[12px] whitespace-nowrap ${tool.status === 'streaming' ? 'border-accent-subtle text-accent-text' : tool.status === 'complete' ? 'border-[color-mix(in_srgb,var(--success)_25%,var(--border))] text-success' : tool.status === 'error' ? 'border-[color-mix(in_srgb,var(--error)_25%,var(--border))] text-error' : 'border-line text-dim'}`}>
-            {{ pending: '等待中', streaming: '执行中', complete: '已完成', error: '失败' }[tool.status]}
-          </span>
+          {tool.status === 'complete' ? (
+            <span className="inline-flex items-center gap-1 text-[12px] text-dim whitespace-nowrap">
+              <Check size={12} className="flex-none text-success" aria-hidden="true" />
+              已完成
+            </span>
+          ) : (
+            <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[12px] whitespace-nowrap ${tool.status === 'streaming' ? 'border-accent-subtle bg-accent-subtle text-accent-text' : tool.status === 'error' ? 'border-[color-mix(in_srgb,var(--error)_30%,var(--border))] bg-[color-mix(in_srgb,var(--error)_8%,transparent)] text-error' : 'border-line text-dim'}`}>
+              {tool.status === 'streaming' ? <span className="h-[5px] w-[5px] flex-none rounded-full bg-accent animate-[workbenchPulse_1.4s_ease-in-out_infinite]" aria-hidden="true" /> : null}
+              {{ pending: '等待中', streaming: '执行中', error: '失败' }[tool.status]}
+            </span>
+          )}
         </span>
       </div>
       <div data-expanded={expanded} className={`${expanded ? 'block' : 'hidden'} border-t border-line`}>
@@ -504,10 +537,13 @@ function SubagentCard({ tool }: { tool: ToolExecution }) {
   );
 }
 
-function ToolCard({ tool }: { tool: ToolExecution }) {
+function ToolCard({ tool, nested = false }: { tool: ToolExecution; nested?: boolean }) {
   const terminalTool = isTerminalToolName(tool.toolName);
+  const { icon: ToolIcon, tone: toolIconTone } = toolMetaFor(tool.toolName);
   const command = terminalTool ? argumentPreview(tool.args) : '';
-  const [expanded, setExpanded] = useState(tool.status === 'pending' || tool.status === 'streaming');
+  const running = tool.status === 'pending' || tool.status === 'streaming';
+  const failed = tool.status === 'error' || Boolean(tool.isError);
+  const [expanded, setExpanded] = useState(running);
   const statusLabel = {
     pending: '等待中',
     streaming: '执行中',
@@ -540,19 +576,23 @@ function ToolCard({ tool }: { tool: ToolExecution }) {
     return (
       <div className="overflow-x-auto py-[7px] font-mono text-[12px] leading-[1.55]">
         {oldText.split('\n').map((line, index) => (
-          <div className="min-h-[18px] bg-[rgba(255,107,122,0.08)] px-2.5 text-[color-mix(in_srgb,var(--error)_80%,var(--text-primary))] whitespace-pre-wrap" key={`old-${index}`}>- {line}</div>
+          <div className="min-h-[18px] bg-[color-mix(in_srgb,var(--error)_9%,transparent)] px-2.5 text-[color-mix(in_srgb,var(--error)_80%,var(--text-primary))] whitespace-pre-wrap" key={`old-${index}`}>- {line}</div>
         ))}
         {newText.split('\n').map((line, index) => (
-          <div className="min-h-[18px] bg-[rgba(67,211,158,0.08)] px-2.5 text-[color-mix(in_srgb,var(--success)_80%,var(--text-primary))] whitespace-pre-wrap" key={`new-${index}`}>+ {line}</div>
+          <div className="min-h-[18px] bg-[color-mix(in_srgb,var(--success)_9%,transparent)] px-2.5 text-[color-mix(in_srgb,var(--success)_80%,var(--text-primary))] whitespace-pre-wrap" key={`new-${index}`}>+ {line}</div>
         ))}
       </div>
     );
   }, [isEdit, tool.args]);
 
+  const containerClasses = nested
+    ? 'w-full shrink-0 border-0 border-t border-t-divider first:border-t-0 bg-transparent text-secondary'
+    : `w-full shrink-0 my-[3px] overflow-hidden rounded-[8px] border bg-tool text-secondary transition-[border-color] duration-[var(--duration-fast)] hover:border-line-hover${tool.history ? '' : ' animate-[messageEnter_var(--duration-fast)_var(--ease)]'}${running ? ' border-accent' : failed ? ' border-[color-mix(in_srgb,var(--error)_34%,var(--border))]' : ' border-line'}`;
+
   return (
-    <div className={`w-full shrink-0 my-[3px] overflow-hidden rounded-[8px] border text-secondary transition-[border-color] duration-[var(--duration-fast)] hover:border-line-hover${tool.history ? '' : ' animate-[messageEnter_var(--duration-fast)_var(--ease)]'}${terminalTool ? ' border-line-bright bg-tool' : ' border-line bg-tool'}`} data-tool-call-id={tool.toolCallId}>
+    <div className={containerClasses} data-tool-call-id={tool.toolCallId}>
       <div
-        className="group/header flex min-h-[38px] items-center justify-between gap-2.5 px-[9px] py-[7px] cursor-pointer hover:"
+        className="group/header flex min-h-[36px] items-center justify-between gap-2.5 px-2.5 py-1.5 cursor-pointer transition-colors duration-[var(--duration-fast)] hover:bg-glass-hover"
         role="button"
         tabIndex={0}
         onClick={() => setExpanded((value) => !value)}
@@ -564,17 +604,16 @@ function ToolCard({ tool }: { tool: ToolExecution }) {
         }}
       >
         <span className="flex min-w-0 items-center gap-[7px]">
-          <span className={`inline-flex text-ghost transition-transform duration-[var(--duration-fast)]${expanded ? ' rotate-90' : ''}`}>
-            <ChevronRight size={9} aria-hidden="true" />
-          </span>
-          <span className="flex-none font-mono text-[12px] leading-[1.4] font-medium text-tool-accent-text">{tool.toolName}</span>
+          <ChevronRight size={11} className={`flex-none text-ghost transition-transform duration-[var(--duration-fast)]${expanded ? ' rotate-90' : ''}`} aria-hidden="true" />
+          <ToolIcon size={13} className={`flex-none ${running ? 'text-accent-text' : failed ? 'text-error' : toolIconTone}`} aria-hidden="true" />
+          <span className="flex-none font-mono text-[12px] leading-[1.4] font-medium text-primary">{tool.toolName}</span>
           {argumentPreview(tool.args) ? (
             <span className="overflow-hidden font-mono text-[12px] leading-[1.4] text-dim text-ellipsis whitespace-nowrap max-compact:max-w-[36vw]">{argumentPreview(tool.args)}</span>
           ) : null}
         </span>
-        <span className="flex min-w-0 items-center gap-[7px]">
+        <span className="flex flex-none items-center gap-1.5">
           <button
-            className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-md border-0 bg-transparent text-dim opacity-55 cursor-pointer transition-opacity duration-[var(--duration-fast)] group-hover/header:opacity-100 focus-visible:opacity-100 hover:bg-glass-hover hover:text-secondary"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] border-0 bg-transparent text-dim opacity-0 cursor-pointer transition-[opacity,background-color,color] duration-[var(--duration-fast)] group-hover/header:opacity-100 focus-visible:opacity-100 hover:bg-glass-hover hover:text-primary"
             type="button"
             title="复制输出"
             aria-label="复制工具输出"
@@ -583,18 +622,32 @@ function ToolCard({ tool }: { tool: ToolExecution }) {
               if (tool.output) void navigator.clipboard.writeText(tool.output);
             }}
           >
-            <Copy size={13} />
+            <Copy size={12} />
           </button>
-          <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[12px] whitespace-nowrap ${tool.status === 'streaming' ? 'border-accent-subtle text-accent-text' : tool.status === 'complete' ? 'border-[color-mix(in_srgb,var(--success)_25%,var(--border))] text-success' : tool.status === 'error' ? 'border-[color-mix(in_srgb,var(--error)_25%,var(--border))] text-error' : 'border-line text-dim'}`}>{statusLabel}</span>
+          {tool.status === 'complete' && !tool.isError ? (
+            <span className="inline-flex items-center gap-1 text-[12px] text-dim whitespace-nowrap">
+              <Check size={12} className="flex-none text-success" aria-hidden="true" />
+              {statusLabel}
+            </span>
+          ) : tool.status === 'streaming' ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-subtle bg-accent-subtle px-2 py-0.5 text-[12px] text-accent-text whitespace-nowrap">
+              <span className="h-[5px] w-[5px] flex-none rounded-full bg-accent animate-[workbenchPulse_1.4s_ease-in-out_infinite]" aria-hidden="true" />
+              {statusLabel}
+            </span>
+          ) : failed ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--error)_30%,var(--border))] bg-[color-mix(in_srgb,var(--error)_8%,transparent)] px-2 py-0.5 text-[12px] text-error whitespace-nowrap">{statusLabel}</span>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-[12px] text-dim whitespace-nowrap">{statusLabel}</span>
+          )}
         </span>
       </div>
-      <div data-expanded={expanded} className={`${expanded ? 'block' : 'hidden'} border-t border-line`}>
+      <div data-expanded={expanded} className={`${expanded ? 'block' : 'hidden'} border-t border-divider`}>
         {diff}
         {terminalTool && command ? (
-          <div className="grid grid-cols-[12px_minmax(0,1fr)] gap-[5px] border-b border-line px-[11px] py-[9px] font-mono text-[12px] leading-[1.5] text-accent-text"><span>$</span><code className="overflow-x-auto text-secondary whitespace-pre-wrap break-words">{command}</code></div>
+          <div className="grid grid-cols-[12px_minmax(0,1fr)] gap-[5px] border-b border-divider px-[11px] py-[9px] font-mono text-[12px] leading-[1.5] text-dim"><span>$</span><code className="overflow-x-auto text-secondary whitespace-pre-wrap break-words">{command}</code></div>
         ) : null}
         {!isEdit && !terminalTool && Object.keys(tool.args).length ? (
-          <div className="m-0 border-b border-line px-[11px] py-2.5 overflow-auto font-mono text-[12px] leading-[1.55] text-dim whitespace-pre-wrap break-words">{JSON.stringify(tool.args, null, 2)}</div>
+          <div className="m-0 border-b border-divider px-[11px] py-2.5 overflow-auto font-mono text-[12px] leading-[1.55] text-dim whitespace-pre-wrap break-words">{JSON.stringify(tool.args, null, 2)}</div>
         ) : null}
         <ToolOutput output={tool.output} terminal={terminalTool} />
       </div>
@@ -626,9 +679,9 @@ function ToolGroupCard({ items }: { items: readonly Extract<TimelineItem, { kind
   const toggle = () => setUserOpen(!open);
 
   return (
-    <div className="w-full shrink-0 my-[3px] overflow-hidden rounded-lg border text-secondary transition-[border-color] duration-[var(--duration-fast)] hover:border-line-hover border-[color-mix(in_srgb,var(--tool-accent)_20%,var(--border))] bg-[color-mix(in_srgb,var(--tool-bg)_82%,var(--bg-panel))]">
+    <div className={`w-full shrink-0 my-[3px] overflow-hidden rounded-[8px] border bg-tool text-secondary transition-[border-color] duration-[var(--duration-fast)] hover:border-line-hover ${metrics.busy ? 'border-accent' : metrics.failed ? 'border-[color-mix(in_srgb,var(--error)_34%,var(--border))]' : 'border-line'}`}>
       <div
-        className="group/header flex min-h-[38px] items-center justify-between gap-2.5 px-[9px] py-[7px] cursor-pointer hover:"
+        className="group/header flex min-h-[36px] items-center justify-between gap-2.5 px-2.5 py-1.5 cursor-pointer transition-colors duration-[var(--duration-fast)] hover:bg-glass-hover"
         role="button"
         tabIndex={0}
         aria-expanded={open}
@@ -642,20 +695,33 @@ function ToolGroupCard({ items }: { items: readonly Extract<TimelineItem, { kind
         }}
       >
         <span className="flex min-w-0 items-center gap-[7px]">
-          <span className={`inline-flex text-ghost transition-transform duration-[var(--duration-fast)]${open ? ' rotate-90' : ''}`}>
-            <ChevronRight size={9} aria-hidden="true" />
+          <ChevronRight size={11} className={`flex-none text-ghost transition-transform duration-[var(--duration-fast)]${open ? ' rotate-90' : ''}`} aria-hidden="true" />
+          {metrics.allTerminal ? (
+            <Terminal size={13} className={`flex-none ${metrics.busy ? 'text-accent-text' : 'text-dim'}`} aria-hidden="true" />
+          ) : (
+            <Wrench size={13} className={`flex-none ${metrics.busy ? 'text-accent-text' : 'text-dim'}`} aria-hidden="true" />
+          )}
+          <span className="flex-none font-mono text-[12px] leading-[1.4] font-medium text-primary">{title}</span>
+          {metrics.summary.length ? <span className="overflow-hidden font-mono text-[12px] text-dim text-ellipsis whitespace-nowrap">{metrics.summary.join(' · ')}</span> : null}
+        </span>
+        {metrics.busy ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-subtle bg-accent-subtle px-2 py-0.5 text-[12px] text-accent-text whitespace-nowrap">
+            <span className="h-[5px] w-[5px] flex-none rounded-full bg-accent animate-[workbenchPulse_1.4s_ease-in-out_infinite]" aria-hidden="true" />
+            执行中
           </span>
-          <Terminal size={13} className="flex-none text-accent-text" />
-          <span className="flex-none font-mono text-[12px] leading-[1.4] font-medium text-accent-text">{title}</span>
-          {metrics.summary.length ? <span className="overflow-hidden text-[12px] text-dim text-ellipsis whitespace-nowrap">{metrics.summary.join(' · ')}</span> : null}
-        </span>
-        <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[12px] whitespace-nowrap ${metrics.busy ? 'border-accent-subtle text-accent-text' : metrics.failed ? 'border-[color-mix(in_srgb,var(--error)_25%,var(--border))] text-error' : 'border-[color-mix(in_srgb,var(--success)_25%,var(--border))] text-success'}`}>
-          {metrics.busy ? <span className="h-[5px] w-[5px] flex-none rounded-full bg-accent animate-[workbenchPulse_1.4s_ease-in-out_infinite]" aria-hidden="true" /> : null}
-          {metrics.busy ? '执行中' : metrics.failed ? `${metrics.failed} 条失败` : '已完成'}
-        </span>
+        ) : metrics.failed ? (
+          <span className="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--error)_30%,var(--border))] bg-[color-mix(in_srgb,var(--error)_8%,transparent)] px-2 py-0.5 text-[12px] text-error whitespace-nowrap">
+            {metrics.failed} 条失败
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-[12px] text-dim whitespace-nowrap">
+            <Check size={12} className="flex-none text-success" aria-hidden="true" />
+            已完成
+          </span>
+        )}
       </div>
-      <div data-expanded={open} className={`${open ? 'block' : 'hidden'} border-t border-line`}>
-        {items.map((item) => <ToolCard key={item.id} tool={item.tool} />)}
+      <div data-expanded={open} className={`${open ? 'block' : 'hidden'} border-t border-divider bg-panel`}>
+        {items.map((item) => <ToolCard key={item.id} tool={item.tool} nested />)}
       </div>
     </div>
   );
@@ -731,6 +797,8 @@ function PermissionRequestCard({
   const [responding, setResponding] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(PERMISSION_TIMEOUT_SECONDS);
   const { action, detail } = permissionRequestDetails(request);
+  const risk = useMemo(() => assessPermissionRisk(action, detail), [action, detail]);
+  const highRisk = risk.level === 'high';
   const options = [...(request.options || [])].sort((left, right) => {
     const leftDenied = optionLabel(left).includes('拒绝');
     const rightDenied = optionLabel(right).includes('拒绝');
@@ -774,14 +842,19 @@ function PermissionRequestCard({
   useEffect(() => {
     if (responding) return;
     const onKey = (event: KeyboardEvent) => {
+      // Do not steal Escape / Enter while a modal dialog (command palette,
+      // shortcuts help, confirm dialog) is open above the chat stream.
+      if (document.querySelector('[aria-modal="true"]')) return;
       const accel = event.metaKey || event.ctrlKey;
       if (event.key === 'Escape') {
         event.preventDefault();
+        event.stopPropagation();
         respond(denyOption);
         return;
       }
       if (accel && event.key === 'Enter') {
         event.preventDefault();
+        event.stopPropagation();
         respond(event.shiftKey ? sessionOption || onceOption : onceOption);
       }
     };
@@ -791,21 +864,48 @@ function PermissionRequestCard({
   }, [responding, request.id, request.requestId, denyOption, onceOption, sessionOption]);
 
   return (
-    <section className="grid w-full grid-cols-[32px_minmax(0,1fr)] my-1 gap-[11px] rounded-[12px] border border-[color-mix(in_srgb,var(--warning)_32%,var(--border))] bg-panel p-[13px] animate-[messageEnter_var(--duration-fast)_var(--ease)] max-compact:grid-cols-[28px_minmax(0,1fr)] max-compact:gap-[9px] max-compact:p-[11px]" role="region" aria-label="Pi 工具执行授权">
-      <div className="grid h-8 w-8 place-items-center rounded-[8px] border border-[color-mix(in_srgb,var(--warning)_30%,var(--border))] bg-[color-mix(in_srgb,var(--warning)_10%,var(--bg-muted))] text-warning max-compact:h-7 max-compact:w-7" aria-hidden="true"><ShieldCheck size={17} /></div>
+    <section
+      className={`grid w-full grid-cols-[32px_minmax(0,1fr)] my-1 gap-[11px] rounded-[12px] border border-l-2 bg-panel p-[14px] [box-shadow:var(--shadow-inset),var(--shadow-sm)] animate-[messageEnter_var(--duration-fast)_var(--ease)] max-compact:grid-cols-[28px_minmax(0,1fr)] max-compact:gap-[9px] max-compact:p-[11px] ${highRisk ? 'border-[color-mix(in_srgb,var(--error)_38%,var(--border))] border-l-error' : 'border-[color-mix(in_srgb,var(--warning)_32%,var(--border))] border-l-warning'}`}
+      role="region"
+      aria-label="Pi 工具执行授权"
+    >
+      <div
+        className={`grid h-8 w-8 place-items-center rounded-[8px] border max-compact:h-7 max-compact:w-7 ${highRisk ? 'border-[color-mix(in_srgb,var(--error)_34%,var(--border))] bg-[color-mix(in_srgb,var(--error)_12%,var(--bg-muted))] text-error' : 'border-[color-mix(in_srgb,var(--warning)_30%,var(--border))] bg-[color-mix(in_srgb,var(--warning)_10%,var(--bg-muted))] text-warning'}`}
+        aria-hidden="true"
+      >
+        {highRisk ? <ShieldAlert size={17} /> : <ShieldCheck size={17} />}
+      </div>
       <div className="min-w-0">
         <div className="flex items-start justify-between gap-3 max-compact:gap-2">
-          <div>
-            <span className="mb-1 block text-[12px] font-medium text-warning">需要你的确认</span>
+          <div className="min-w-0">
+            <div className="mb-1 flex flex-wrap items-center gap-1.5">
+              <span className={`text-[12px] font-medium ${highRisk ? 'text-error' : 'text-warning'}`}>
+                {highRisk ? '高风险操作 · 需要谨慎确认' : '需要你的确认'}
+              </span>
+            </div>
             <h3 className="m-0 text-[15px] font-medium leading-[1.35] text-primary">允许 Pi {action}？</h3>
           </div>
-          <span className={`mt-px inline-flex flex-none items-center gap-[5px] rounded-full border border-line px-[7px] py-[3px] text-[12px] whitespace-nowrap max-compact:hidden ${secondsLeft <= 30 ? 'border-transparent text-error! [&>span]:bg-error!' : 'text-dim'}`}>
-            <span className="h-[5px] w-[5px] rounded-full bg-warning shadow-[0_0_0_3px_color-mix(in_srgb,var(--warning)_13%,transparent)]" />{responding ? '已提交' : `${formatCountdown(secondsLeft)} 后自动拒绝`}
+          <span className={`mt-px inline-flex flex-none items-center gap-[5px] rounded-full border border-line px-2 py-[3px] font-mono text-[12px] tabular-nums whitespace-nowrap max-compact:hidden ${secondsLeft <= 30 || highRisk ? 'border-[color-mix(in_srgb,var(--error)_30%,var(--border))] text-error! [&>span]:bg-error!' : 'text-dim'}`}>
+            <span className="h-[5px] w-[5px] rounded-full bg-warning" />{responding ? '已提交' : `${formatCountdown(secondsLeft)} 后自动拒绝`}
           </span>
         </div>
+        {highRisk && risk.reasons.length ? (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {risk.reasons.map((reason) => (
+              <span
+                key={reason}
+                className="inline-flex items-center rounded-full border border-[color-mix(in_srgb,var(--error)_32%,var(--border))] bg-[color-mix(in_srgb,var(--error)_10%,transparent)] px-2 py-0.5 text-[12px] font-medium text-error"
+              >
+                {reason}
+              </span>
+            ))}
+          </div>
+        ) : null}
         {detail ? <pre className="mt-2.5 max-h-[180px] overflow-auto rounded-lg border border-line bg-[color-mix(in_srgb,var(--bg-solid)_54%,var(--bg-muted))] px-2.5 py-[9px] font-mono text-[12px] leading-[1.55] text-secondary whitespace-pre-wrap break-words [word-break:break-word]"><code className="[font:inherit]">{detail}</code></pre> : null}
         <p className="mt-2 mb-0 text-[12px] leading-[1.5] text-dim">
-          授权仅作用于当前操作；“本会话允许”只覆盖<strong>当前会话</strong>内的同一命令族或同一文件，换会话即失效。
+          {sessionOption
+            ? <>授权仅作用于当前操作；“本会话允许”只覆盖<strong>当前会话</strong>内的同一命令族或同一文件，换会话即失效。</>
+            : <>此操作涉及串联命令、高危操作或敏感文件，已禁止会话级自动放行，仅支持单次确认。</>}
         </p>
         <div className="mt-[11px] flex flex-wrap justify-end gap-[7px] max-compact:grid max-compact:grid-cols-2">
           {options.map((option) => {
@@ -817,15 +917,17 @@ function PermissionRequestCard({
                 : 'once';
             const displayLabel = kind === 'session' ? '本会话允许' : label;
             const kindClasses = kind === 'once'
-              // The base button carries `bg-muted`/`text-secondary`; the filled
+              // The base button carries `bg-panel`/`text-secondary`; the filled
               // primary has to win against both, so these are forced.
-              ? 'border-accent-strong! bg-accent-strong! text-white! enabled:hover:border-accent-hover! enabled:hover:bg-accent-hover! enabled:hover:text-white!'
+              ? highRisk
+                ? 'border-[color-mix(in_srgb,var(--error)_55%,var(--border))]! bg-error! text-white! enabled:hover:brightness-110!'
+                : 'border-[var(--btn-primary-border)]! bg-[var(--btn-primary-bg)]! text-[var(--btn-primary-fg)]! [box-shadow:var(--btn-primary-shadow)] enabled:hover:bg-[var(--btn-primary-hover)]! enabled:hover:text-[var(--btn-primary-fg)]!'
               : kind === 'deny'
-                ? 'mr-auto bg-transparent text-dim enabled:hover:border-[color-mix(in_srgb,var(--error)_35%,var(--border))] enabled:hover:bg-[color-mix(in_srgb,var(--error)_8%,transparent)] enabled:hover:text-error max-compact:col-span-full max-compact:row-start-2 max-compact:mr-0'
+                ? 'mr-auto bg-transparent text-dim shadow-none! enabled:hover:border-[color-mix(in_srgb,var(--error)_35%,var(--border))] enabled:hover:bg-[color-mix(in_srgb,var(--error)_8%,transparent)] enabled:hover:text-error max-compact:col-span-full max-compact:row-start-2 max-compact:mr-0'
                 : '';
             return (
               <button
-                className={`min-h-[31px] rounded-lg border border-line bg-muted px-[11px] text-[12px] font-medium text-secondary cursor-pointer transition-[border-color,background-color,color,transform] duration-[var(--duration-fast)] enabled:hover:-translate-y-px enabled:hover:border-line-hover enabled:hover:bg-elevated enabled:hover:text-primary disabled:cursor-wait disabled:opacity-50 ${kindClasses}`}
+                className={`min-h-[31px] rounded-[7px] border border-line bg-panel px-[11px] text-[12px] font-medium text-secondary [box-shadow:var(--btn-shadow)] cursor-pointer transition-[border-color,background-color,color] duration-[var(--duration-fast)] enabled:hover:border-line-hover enabled:hover:bg-elevated enabled:hover:text-primary enabled:active:translate-y-[0.5px] disabled:cursor-wait disabled:opacity-50 ${kindClasses}`}
                 type="button"
                 disabled={responding}
                 key={label}
@@ -833,7 +935,7 @@ function PermissionRequestCard({
                 onClick={() => respond(option)}
               >
                 {displayLabel}
-                <kbd className={`ml-2 inline-flex h-4 items-center rounded-[6px] border px-1 text-[12px] leading-none ${kind === 'once' ? 'border-white/30 text-white/85' : 'border-line opacity-[0.62]'}`} aria-hidden="true">{kind === 'deny' ? 'Esc' : kind === 'session' ? 'Ctrl+Shift+Enter' : 'Ctrl+Enter'}</kbd>
+                <kbd className={`ml-2 inline-flex h-4 items-center rounded-[5px] border px-1.5 text-[12px] leading-none ${kind === 'once' ? (highRisk ? 'border-white/25 bg-white/15 text-white' : 'border-[color-mix(in_srgb,var(--btn-primary-fg)_22%,transparent)] bg-[color-mix(in_srgb,var(--btn-primary-fg)_10%,transparent)] text-[var(--btn-primary-fg)]') : 'border-line bg-muted text-dim'}`} aria-hidden="true">{kind === 'deny' ? 'Esc' : kind === 'session' ? 'Ctrl+Shift+Enter' : 'Ctrl+Enter'}</kbd>
               </button>
             );
           })}

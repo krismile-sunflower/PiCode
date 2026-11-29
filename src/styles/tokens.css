@@ -1,201 +1,231 @@
-/* PiCode design tokens — dark (default) + light themes, code palette.
+/* PiCode design tokens — "Obsidian Studio" (dark default) + "Porcelain Studio" (light).
 
-   Visual language: flat, border-and-whitespace driven. Three background
-   layers, two border roles, three radii, two font weights. No glassmorphism,
-   no grid texture, no glow. Depth comes from the surface ladder plus a single
-   1px divider — never from decoration.
+   Visual language: crafted atmospheric depth, tactile elevation, and semantic color.
+   Recessed sidebar chrome contrasts against a lifted main canvas; floating surfaces
+   carry a 1px top specular hairline and soft layered shadows. An electric indigo-to-sky
+   brand accent anchors primary actions, while neural violet (thinking), sky-cyan (tools),
+   emerald (success), and warm amber (plan/permission) give agent activity instant legibility.
 
-   Accent: a true blue (OKLCH hue 258), never violet. It reads as a signal —
-   focus ring, active marker, filled action — and stays out of the chrome.
-   `--accent` is the bright signal colour (never carries white text);
-   `--accent-strong` is the filled-button colour (white label at 4.9:1).
-
-   Variable names are intentionally unchanged so the semantic Tailwind
-   utilities in tailwind.css keep working; only the values and the number of
-   distinct steps changed. */
+   Variable names are kept backward-compatible so every semantic Tailwind utility in
+   tailwind.css works seamlessly across both dark and light themes. */
 :root {
   color-scheme: dark;
   --sidebar-width: 288px;
   --file-sidebar-width: 300px;
   --header-height: 52px;
-  --composer-max-width: 720px;
-  --content-max-width: 720px;
+  --composer-max-width: 740px;
+  --content-max-width: 740px;
 
-  /* Background ladder — 3 layers, wide enough to read without borders. */
-  --bg-app: #0a0b0e;        /* canvas + sidebar + body, one plane */
-  --bg-surface: #12141a;    /* panels, cards, inputs */
-  --bg-overlay: #191c23;    /* dropdowns, dialogs, command palette */
+  /* Background ladder — distinct spatial depth between recessed chrome, studio canvas,
+     tactile panels, and floating overlays. */
+  --bg-app: #090a0f;         /* deepest obsidian base & recessed sidebar */
+  --bg-canvas: #0e1017;      /* lifted main studio canvas */
+  --bg-surface: #141722;     /* tactile cards, composer, panels */
+  --bg-overlay: #1a1e2c;     /* dropdowns, dialogs, command palette */
   --bg-solid: var(--bg-app);
-  --bg-canvas: var(--bg-app);
   --bg-sidebar: var(--bg-app);
   --bg-panel: var(--bg-surface);
   --bg-elevated: var(--bg-overlay);
-  --bg-frosted: var(--bg-overlay);
-  --bg-muted: #1a1c22;
+  --bg-frosted: rgba(20, 23, 34, 0.86);
+  --bg-muted: #1b1f2e;
 
-  /* Glass is retired. Kept as transparent so any surviving `bg-glass` markup
-     renders flat instead of translucent. Hover fills stay real. */
-  --bg-glass: transparent;
-  --bg-glass-hover: rgba(255, 255, 255, 0.055);
-  --bg-glass-active: rgba(91, 158, 255, 0.14);
-  --bg-glass-strong: rgba(255, 255, 255, 0.06);
-  --header-bg: var(--bg-app);
-  --sidebar-bg-mobile: var(--bg-app);
+  /* Translucent interactive fills & frosted header surface. */
+  --bg-glass: rgba(255, 255, 255, 0.025);
+  --bg-glass-hover: rgba(255, 255, 255, 0.06);
+  --bg-glass-active: rgba(99, 102, 241, 0.16);
+  --bg-glass-strong: rgba(255, 255, 255, 0.08);
+  --header-bg: rgba(14, 16, 23, 0.82);
+  --sidebar-bg-mobile: #0b0d14;
 
-  /* Text ladder. Secondary and dim both clear 4.5:1 on every surface; ghost is
-     reserved for disabled and decorative marks. */
-  --text-primary: #f7f8f8;
-  --text-secondary: #b7becb;
-  --text-dim: #8b93a3;
-  --text-ghost: #5f6878;
+  /* Text ladder — crisp contrast on obsidian & slate surfaces. */
+  --text-primary: #f4f6fb;
+  --text-secondary: #bcc4d6;
+  --text-dim: #8a94ab;
+  --text-ghost: #5d667c;
 
-  /* Accent: true blue, four roles — filled action, bright signal, link text,
-     focus tint. Never used as a large ground. */
-  --accent: #5b9eff;
-  --accent-hover: #3273d2;
-  --accent-strong: #2d6fcd;
-  --accent-text: #8ec6ff;
-  --accent-subtle: rgba(91, 158, 255, 0.12);
-  --accent-glow: rgba(0, 0, 0, 0);
+  /* Brand accent: Electric Indigo paired with Sky Cyan for primary CTAs and focus. */
+  --accent: #6366f1;
+  --accent-secondary: #38bdf8;
+  --accent-hover: #4338ca;
+  --accent-strong: #4f46e5;
+  --accent-text: #818cf8;
+  --accent-subtle: rgba(99, 102, 241, 0.14);
+  --accent-glow: rgba(99, 102, 241, 0.2);
 
-  /* Neutralized so user messages read as a plain surface, not a colored bubble. */
-  --user-bubble: #1a1c22;
-  --user-bubble-text: #f7f8f8;
-  --tool-accent: #8fb0d6;
-  --tool-accent-text: #b3c9e2;
-  --tool-bg: rgba(255, 255, 255, 0.028);
-  --thinking-accent: #8b93a5;
-  --thinking-accent-text: #a6adbc;
-  --thinking-bg: transparent;
+  /* Tactile desktop button surfaces — high-contrast monochrome primary, zero neon glow. */
+  --btn-primary-bg: #eef1f7;
+  --btn-primary-hover: #ffffff;
+  --btn-primary-fg: #0b0d14;
+  --btn-primary-border: rgba(255, 255, 255, 0.22);
+  --btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --btn-primary-shadow: 0 1px 2px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.72);
 
-  /* Borders: `divider` separates structure, `border` outlines controls. */
-  --divider: rgba(255, 255, 255, 0.06);
-  --border: rgba(255, 255, 255, 0.09);
-  --border-hover: rgba(255, 255, 255, 0.16);
-  --border-bright: rgba(255, 255, 255, 0.24);
+  /* Subtle atmospheric ambient lighting for hero canvas. */
+  --brand-gradient: linear-gradient(180deg, #eef1f7 0%, #e4e8f0 100%);
+  --brand-gradient-hover: linear-gradient(180deg, #ffffff 0%, #f1f4f9 100%);
+  --canvas-aura: radial-gradient(ellipse 70% 48% at 50% 0%, rgba(99, 102, 241, 0.1) 0%, rgba(56, 189, 248, 0.04) 44%, transparent 74%);
+  --hero-title-gradient: linear-gradient(180deg, #ffffff 15%, #cfd6e6 100%);
 
-  --success: #3fbf8f;
-  --warning: #e0aa4e;
-  --error: #f0606f;
+  /* Agent semantic surfaces: indigo-slate user prompt, cyan-slate tools, violet thinking. */
+  --user-bubble: #1b1f33;
+  --user-bubble-border: rgba(129, 140, 248, 0.24);
+  --user-bubble-text: #f4f6fb;
+  --tool-accent: #38bdf8;
+  --tool-accent-text: #7dd3fc;
+  --tool-bg: rgba(255, 255, 255, 0.032);
+  --thinking-accent: #a78bfa;
+  --thinking-accent-text: #c4b5fd;
+  --thinking-bg: rgba(167, 139, 250, 0.07);
 
-  /* Elevation: only overlays cast. Cards never do. */
-  --shadow-sm: 0 0 0 0 transparent;
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.36);
-  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.48);
-  --shadow-inset: 0 0 0 0 transparent;
+  /* Borders: `divider` separates structure, `border` outlines tactile controls. */
+  --divider: rgba(255, 255, 255, 0.07);
+  --border: rgba(255, 255, 255, 0.1);
+  --border-hover: rgba(255, 255, 255, 0.18);
+  --border-bright: rgba(255, 255, 255, 0.28);
 
-  /* Radii: 6 small controls, 8 inputs/buttons, 12 cards/overlays. */
+  --success: #34d399;
+  --warning: #fbbf24;
+  --error: #fb7185;
+
+  /* Tactile elevation + 1px top specular highlight. */
+  --shadow-sm: 0 4px 16px -4px rgba(0, 0, 0, 0.36);
+  --shadow-md: 0 12px 32px -8px rgba(0, 0, 0, 0.48);
+  --shadow-lg: 0 20px 56px -12px rgba(0, 0, 0, 0.62);
+  --shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+  /* Radii: 6 small controls, 8 inputs/buttons, 12–14 cards/composer/overlays. */
   --radius-xs: 6px;
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius: 12px;
-  --radius-lg: 12px;
+  --radius-lg: 14px;
   --radius-pill: 999px;
 
-  /* Type scale: 12 meta / 13 secondary / 14 body+UI / 16 section / 26 page,
-     with one display step for the empty-state opener. Weights: 400 and 500. */
+  /* Type scale: 12 meta / 13 secondary / 14 body+UI / 16 section / 26 page / 32 display. */
   --font-size-meta: 12px;
   --font-size-secondary: 13px;
   --font-size-body: 14px;
   --font-size-section: 16px;
   --font-size-page: 26px;
-  --font-size-display: 30px;
+  --font-size-display: 32px;
   --font-weight-regular: 400;
   --font-weight-medium: 500;
 
   --duration-fast: 120ms;
-  --duration: 150ms;
-  --duration-slow: 200ms;
+  --duration: 160ms;
+  --duration-slow: 220ms;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --spring: cubic-bezier(0.2, 0.9, 0.3, 1.05);
 
-  /* System stacks keep the desktop app offline-friendly; Cascadia Mono only
-     hits on Windows and falls back cleanly elsewhere. */
   --app-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei", ui-sans-serif, sans-serif;
   --app-font-mono: "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Code surface + syntax palette. Kept as tokens so the light theme is a real
-     light surface instead of a dark block punched into the page. */
-  --code-bg: #0d0f13;
-  --code-fg: #d7dceb;
-  --code-chrome-bg: rgba(255, 255, 255, 0.03);
-  --code-chrome-border: rgba(255, 255, 255, 0.07);
-  --code-chrome-text: rgba(255, 255, 255, 0.5);
-  --code-chrome-text-hover: rgba(255, 255, 255, 0.8);
-  --code-chrome-hover: rgba(255, 255, 255, 0.07);
-  --code-comment: #6b7487;
-  --code-keyword: #c99bf5;
-  --code-string: #8fd6a4;
-  --code-number: #f0b47a;
-  --code-function: #85b8ff;
-  --code-type: #6fd7d1;
-  --code-attr: #f0d48a;
-  --code-deleted: #ff8a94;
-  --code-added: #6fd79a;
+  /* Code surface + syntax palette. */
+  --code-bg: #0b0d14;
+  --code-fg: #dde3f0;
+  --code-chrome-bg: rgba(255, 255, 255, 0.035);
+  --code-chrome-border: rgba(255, 255, 255, 0.08);
+  --code-chrome-text: rgba(221, 227, 240, 0.56);
+  --code-chrome-text-hover: rgba(221, 227, 240, 0.9);
+  --code-chrome-hover: rgba(255, 255, 255, 0.08);
+  --code-comment: #6e7891;
+  --code-keyword: #c4b5fd;
+  --code-string: #86efac;
+  --code-number: #fdba74;
+  --code-function: #7dd3fc;
+  --code-type: #5eead4;
+  --code-attr: #fde68a;
+  --code-deleted: #fda4af;
+  --code-added: #6ee7b7;
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
 
-  /* A paper-toned canvas against white panels: the surface ladder stays
-     readable instead of collapsing into one white sheet. */
-  --bg-app: #f7f7f4;
+  /* Porcelain Studio: cool recessed sidebar against a luminous porcelain canvas. */
+  --bg-app: #f1f3f8;
+  --bg-canvas: #fafbfe;
   --bg-surface: #ffffff;
   --bg-overlay: #ffffff;
-  --bg-muted: #efefea;
+  --bg-solid: var(--bg-app);
+  --bg-sidebar: var(--bg-app);
+  --bg-panel: var(--bg-surface);
+  --bg-elevated: var(--bg-overlay);
+  --bg-frosted: rgba(255, 255, 255, 0.88);
+  --bg-muted: #ebedf4;
 
-  --bg-glass: transparent;
-  --bg-glass-hover: rgba(17, 24, 39, 0.05);
-  --bg-glass-active: rgba(47, 108, 196, 0.1);
-  --bg-glass-strong: rgba(17, 24, 39, 0.05);
-  --header-bg: var(--bg-app);
-  --sidebar-bg-mobile: var(--bg-app);
+  --bg-glass: rgba(15, 23, 42, 0.02);
+  --bg-glass-hover: rgba(15, 23, 42, 0.05);
+  --bg-glass-active: rgba(79, 70, 229, 0.1);
+  --bg-glass-strong: rgba(15, 23, 42, 0.06);
+  --header-bg: rgba(250, 251, 254, 0.84);
+  --sidebar-bg-mobile: #f1f3f8;
 
-  --text-primary: #16181d;
-  --text-secondary: #4f5666;
-  --text-dim: #646b7c;
-  --text-ghost: #9aa1b0;
+  --text-primary: #111827;
+  --text-secondary: #475569;
+  --text-dim: #64748b;
+  --text-ghost: #94a3b8;
 
-  --accent: #2f6cc4;
-  --accent-hover: #245cae;
-  --accent-strong: #1d57a8;
-  --accent-text: #1a53a3;
-  --accent-subtle: rgba(47, 108, 196, 0.1);
-  --accent-glow: rgba(0, 0, 0, 0);
+  --accent: #4f46e5;
+  --accent-secondary: #0284c7;
+  --accent-hover: #3730a3;
+  --accent-strong: #4338ca;
+  --accent-text: #4338ca;
+  --accent-subtle: rgba(79, 70, 229, 0.1);
+  --accent-glow: rgba(79, 70, 229, 0.16);
 
-  --user-bubble: #efefea;
-  --user-bubble-text: #16181d;
-  --tool-bg: rgba(17, 24, 39, 0.025);
-  --thinking-bg: transparent;
-  --tool-accent: #5a7391;
-  --tool-accent-text: #3f5b7d;
+  --btn-primary-bg: #151922;
+  --btn-primary-hover: #242a38;
+  --btn-primary-fg: #ffffff;
+  --btn-primary-border: rgba(15, 23, 42, 0.92);
+  --btn-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --btn-primary-shadow: 0 1px 2px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 
-  --divider: rgba(24, 29, 40, 0.08);
-  --border: rgba(24, 29, 40, 0.13);
-  --border-hover: rgba(24, 29, 40, 0.22);
-  --border-bright: rgba(24, 29, 40, 0.32);
+  --brand-gradient: linear-gradient(180deg, #1a1f2b 0%, #11151d 100%);
+  --brand-gradient-hover: linear-gradient(180deg, #272e3e 0%, #1a1f2b 100%);
+  --canvas-aura: radial-gradient(ellipse 70% 48% at 50% 0%, rgba(79, 70, 229, 0.06) 0%, rgba(2, 132, 199, 0.025) 45%, transparent 74%);
+  --hero-title-gradient: linear-gradient(180deg, #0f172a 15%, #334155 100%);
 
-  --shadow-sm: 0 0 0 0 transparent;
-  --shadow-md: 0 8px 24px rgba(24, 29, 40, 0.1);
-  --shadow-lg: 0 16px 48px rgba(24, 29, 40, 0.14);
-  --shadow-inset: 0 0 0 0 transparent;
+  --user-bubble: #eef2ff;
+  --user-bubble-border: rgba(79, 70, 229, 0.2);
+  --user-bubble-text: #111827;
+  --tool-accent: #0284c7;
+  --tool-accent-text: #0369a1;
+  --tool-bg: rgba(15, 23, 42, 0.025);
+  --thinking-accent: #7c3aed;
+  --thinking-accent-text: #6d28d9;
+  --thinking-bg: rgba(124, 58, 237, 0.06);
 
-  --code-bg: #f6f6f2;
-  --code-fg: #2b303c;
-  --code-chrome-bg: rgba(17, 24, 39, 0.04);
-  --code-chrome-border: rgba(17, 24, 39, 0.09);
-  --code-chrome-text: rgba(30, 35, 48, 0.58);
-  --code-chrome-text-hover: rgba(30, 35, 48, 0.86);
-  --code-chrome-hover: rgba(17, 24, 39, 0.07);
-  --code-comment: #8a8f9c;
-  --code-keyword: #8250df;
-  --code-string: #16794a;
-  --code-number: #a8500a;
-  --code-function: #1f5fd0;
-  --code-type: #0b7080;
-  --code-attr: #8a6100;
-  --code-deleted: #b42318;
-  --code-added: #1a7f47;
+  --divider: rgba(15, 23, 42, 0.08);
+  --border: rgba(15, 23, 42, 0.12);
+  --border-hover: rgba(15, 23, 42, 0.2);
+  --border-bright: rgba(15, 23, 42, 0.3);
+
+  --success: #059669;
+  --warning: #d97706;
+  --error: #e11d48;
+
+  --shadow-sm: 0 2px 10px -2px rgba(15, 23, 42, 0.07);
+  --shadow-md: 0 10px 28px -6px rgba(15, 23, 42, 0.11);
+  --shadow-lg: 0 18px 48px -10px rgba(15, 23, 42, 0.16);
+  --shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+  --code-bg: #f4f6fb;
+  --code-fg: #1e293b;
+  --code-chrome-bg: rgba(15, 23, 42, 0.035);
+  --code-chrome-border: rgba(15, 23, 42, 0.08);
+  --code-chrome-text: rgba(30, 41, 59, 0.6);
+  --code-chrome-text-hover: rgba(30, 41, 59, 0.92);
+  --code-chrome-hover: rgba(15, 23, 42, 0.07);
+  --code-comment: #64748b;
+  --code-keyword: #6d28d9;
+  --code-string: #047857;
+  --code-number: #c2410c;
+  --code-function: #1d4ed8;
+  --code-type: #0f766e;
+  --code-attr: #a16207;
+  --code-deleted: #be123c;
+  --code-added: #047857;
 }
 
 :root[data-theme="dark"] { color-scheme: dark; }

@@ -23,6 +23,9 @@ declare module '@picode-plan-permissions' {
   export function gitConfigIsHostile(configText: string): boolean;
   export function bashScope(command: unknown): string;
   export function allowanceScope(sessionId: string, toolName: string, input: unknown): string;
+  export function hasShellComposition(command: unknown): boolean;
+  export function isHighRiskToolCall(toolName: unknown, input: unknown): boolean;
+  export function canAllowForSession(toolName: unknown, input: unknown): boolean;
   export function sessionIdOf(entries: readonly unknown[]): string;
   export function planMarkers(text: string, marker: 'DONE' | 'BLOCKED'): Set<number>;
   export const PLAN_PROGRESS_TOOL: string;

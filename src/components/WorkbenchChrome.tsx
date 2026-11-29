@@ -43,12 +43,19 @@ import { usageByModel, usageCsv } from '../lib/usage-report';
 import { applyMention, expandMentions, matchMention, relativeMention, type MentionMatch } from '../lib/mentions';
 import { pushInputHistory, readDraft, readInputHistory, writeDraft, writeInputHistory } from '../lib/composer-history';
 import { readOptimizeTemplatePref, writeOptimizeTemplatePref } from '../lib/prompt-optimizer';
+import { BUDGET_PRESETS, budgetStatus, readSessionBudget, writeSessionBudget } from '../lib/budget';
+import { activeMemoriesForWorkspace, formatMemoriesForPrompt, loadMemories, subscribeMemories, type MemoryEntry } from '../lib/memory';
+import { WORKFLOW_PRESETS } from '../lib/workflow-presets';
+import { normalizePermissionMode, PERMISSION_MODES, type PermissionModeId } from '../lib/permission-risk';
+import { confirmDialog } from './ConfirmDialog';
 import { Select } from './Select';
 import { THINKING_LEVELS, thinkingLevelLabel } from '../lib/thinking';
 import { availableThinkingLevels } from '../lib/reasoning';
 import {
   ArrowDown,
   ArrowUp,
+  Bell,
+  BookMarked,
   Brain,
   ChartNoAxesColumn,
   Check,
@@ -72,9 +79,11 @@ import {
   Mic,
   PanelLeft,
   PenLine,
+  Play,
   Plus,
   Search,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   Shrink,
   Sparkles,
@@ -119,17 +128,71 @@ export function Header({ snapshot, sidebarOpen, onOpenSidebar, fileOpen, onToggl
   const [modelsOpen, setModelsOpen] = useState(false);
   const [modelQuery, setModelQuery] = useState('');
   const [metricsOpen, setMetricsOpen] = useState(false);
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const [permOpen, setPermOpen] = useState(false);
+  const [budgetLimit, setBudgetLimit] = useState<number | null>(() => readSessionBudget());
+  const budgetWarnedSession = useRef<string | null>(null);
   const modelRef = useRef<HTMLDivElement>(null);
   const metricsRef = useRef<HTMLDivElement>(null);
+  const inboxRef = useRef<HTMLDivElement>(null);
+  const permRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const close = (event: MouseEvent) => {
       if (!modelRef.current?.contains(event.target as Node)) setModelsOpen(false);
       if (!metricsRef.current?.contains(event.target as Node)) setMetricsOpen(false);
+      if (!inboxRef.current?.contains(event.target as Node)) setInboxOpen(false);
+      if (!permRef.current?.contains(event.target as Node)) setPermOpen(false);
     };
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
   }, []);
+
+  const activePermissionMode = normalizePermissionMode(snapshot.settings?.permissionMode);
+  const activePermissionMeta = PERMISSION_MODES.find((item) => item.id === activePermissionMode) || PERMISSION_MODES[0];
+  const currentProjectTrusted = Boolean(
+    !snapshot.workspace.noFolder &&
+    snapshot.workspace.path &&
+    (snapshot.settings?.trustedProjectPaths || []).includes(snapshot.workspace.path),
+  );
+  const switchPermissionMode = async (mode: PermissionModeId) => {
+    if (mode === activePermissionMode) {
+      setPermOpen(false);
+      return;
+    }
+    if (mode === 'full-access') {
+      const ok = await confirmDialog({
+        title: '切换到「完全访问」权限？',
+        message: '开启后，Pi 修改文件和执行终端命令时将不再弹窗确认，请确保当前工作区可信。',
+        confirmLabel: '启用完全访问',
+      });
+      if (!ok) return;
+    }
+    setPermOpen(false);
+    await controller.setPermissionMode(mode);
+  };
+
+  const costBudgetState = budgetStatus(snapshot.sessionTotalCost || 0, budgetLimit);
+  useEffect(() => {
+    if (costBudgetState !== 'exceeded' || !budgetLimit) return;
+    const sessionKey = `${snapshot.selectedSessionFile || 'active'}:${budgetLimit}`;
+    if (budgetWarnedSession.current === sessionKey) return;
+    budgetWarnedSession.current = sessionKey;
+    notify(
+      '单会话费用已达预算上限',
+      `当前累计 $${(snapshot.sessionTotalCost || 0).toFixed(4)}（上限 $${budgetLimit}），可在顶栏统计中调整预算。`,
+      'warning',
+    );
+  }, [budgetLimit, costBudgetState, snapshot.selectedSessionFile, snapshot.sessionTotalCost]);
+
+  const liveInstances = snapshot.liveInstances || [];
+  const automations = snapshot.automations || [];
+  const failedAutomations = automations.filter((item) => item.lastStatus?.startsWith('error'));
+  const pendingChangesCount = snapshot.gitStatus?.changes.length || 0;
+  const inboxBadgeCount =
+    (snapshot.extensionUiRequest ? 1 : 0) +
+    (liveInstances.length > 1 ? liveInstances.length - 1 : 0) +
+    failedAutomations.length;
 
   useEffect(() => {
     const openPicker = (event: Event) => {
@@ -145,14 +208,7 @@ export function Header({ snapshot, sidebarOpen, onOpenSidebar, fileOpen, onToggl
   const currentProvider = snapshot.currentModelProvider && snapshot.currentModelProvider !== 'unknown'
     ? snapshot.currentModelProvider
     : snapshot.defaultProvider;
-  // Only levels the active model's reasoning profile actually accepts, so a
-  // preset that marks minimal/low unsupported hides them instead of erroring
-  // at request time.
-  const thinkingOptions = useMemo(
-    () => availableThinkingLevels(currentProvider, snapshot.currentModelId, snapshot.modelsConfig)
-      .map((level) => ({ value: level, label: thinkingLevelLabel(level) })),
-    [currentProvider, snapshot.currentModelId, snapshot.modelsConfig],
-  );
+
   // Runtime list first, models.json entries fill the gaps: a provider added
   // while a session predates the refresh extension (or whose refresh failed)
   // must still be reachable from the picker instead of silently missing.
@@ -226,23 +282,24 @@ export function Header({ snapshot, sidebarOpen, onOpenSidebar, fileOpen, onToggl
   };
 
   return (
-    <header className="absolute inset-x-0 top-0 z-40 flex min-h-(--header-height) items-center justify-between gap-3 border-b border-line bg-(--header-bg) px-4 max-narrow:px-3 max-compact:px-2.5">
-      <div className="flex min-w-0 items-center gap-2.5">
+    <header className="absolute inset-x-0 top-0 z-40 flex min-h-(--header-height) items-center justify-between gap-3 border-b border-divider bg-(--header-bg) [backdrop-filter:blur(12px)] px-4 max-narrow:px-3 max-compact:px-2.5">
+      <div className="flex min-w-0 items-center gap-2">
         <button className={`icon-btn ${sidebarOpen ? 'hidden' : 'inline-flex'} max-compact:inline-flex!`} type="button" title="打开会话栏" aria-label="打开会话栏" onClick={onOpenSidebar}>
           <Menu size={18} />
         </button>
-        <div className="flex min-w-0 flex-col gap-[3px] leading-[1.2]">
-          <strong className="overflow-hidden max-w-[300px] text-[13px] font-medium text-primary text-ellipsis whitespace-nowrap max-narrow:max-w-[190px]">{snapshot.selectedSessionTitle || '新会话'}</strong>
-          <span className="overflow-hidden max-w-[300px] text-[12px] text-dim text-ellipsis whitespace-nowrap max-narrow:max-w-[190px]" title={workspaceTitle}>{workspaceTitle}</span>
+        <div className="flex min-w-0 items-center gap-2 leading-[1.3]">
+          <strong className="overflow-hidden max-w-[260px] text-[13px] font-medium text-primary text-ellipsis whitespace-nowrap max-narrow:max-w-[170px]">{snapshot.selectedSessionTitle || '新会话'}</strong>
+          <span className="flex-none text-[12px] text-ghost max-compact:hidden" aria-hidden="true">/</span>
+          <span className="overflow-hidden max-w-[220px] text-[12px] text-dim text-ellipsis whitespace-nowrap max-narrow:max-w-[140px] max-compact:hidden" title={workspaceTitle}>{workspaceTitle}</span>
         </div>
-        <div className="ml-1.5 flex items-center gap-[7px] border-l border-line pl-3 max-narrow:hidden" title={snapshot.connection === 'idle' ? '打开一个项目以启动 Pi' : 'Pi 连接状态'}>
+        <div className="ml-1.5 inline-flex items-center gap-1.5 rounded-full border border-divider bg-panel px-2.5 py-0.5 max-narrow:hidden" title={snapshot.connection === 'idle' ? '打开一个项目以启动 Pi' : 'Pi 连接状态'}>
           <span className={`h-[6px] w-[6px] rounded-full border-0 ${snapshot.isStreaming || snapshot.connection === 'connecting' ? 'bg-accent animate-[workbenchPulse_1.4s_ease-in-out_infinite]' : snapshot.connection === 'connected' ? 'bg-success' : snapshot.connection === 'disconnected' ? 'bg-error' : 'bg-ghost'}`} />
           <span className="whitespace-nowrap text-[12px] text-dim">{connectionText}</span>
         </div>
       </div>
       <div className="flex flex-none min-w-0 items-center gap-2.5">
         <div className="relative" ref={modelRef}>
-          <button className="inline-flex h-[30px] items-center gap-1.5 rounded-[6px] border border-transparent px-2.5 text-[12px] text-secondary cursor-pointer transition-[color,background-color,border-color] duration-[var(--duration-fast)] hover:border-line hover:bg-elevated hover:text-primary active:scale-[0.97] max-compact:max-w-[130px]" type="button" title="切换模型" aria-haspopup="listbox" aria-expanded={modelsOpen} onClick={() => setModelsOpen((value) => !value)}>
+          <button className="inline-flex h-[30px] items-center gap-1.5 rounded-[7px] border border-transparent px-2.5 text-[12px] text-secondary cursor-pointer transition-[color,background-color] duration-[var(--duration-fast)] hover:bg-glass-hover hover:text-primary active:bg-muted max-compact:max-w-[130px]" type="button" title="切换模型" aria-haspopup="listbox" aria-expanded={modelsOpen} onClick={() => setModelsOpen((value) => !value)}>
             <span className="overflow-hidden max-w-[156px] text-ellipsis whitespace-nowrap">{currentModelLabel}</span>
             <ChevronDown size={12} className={`flex-none opacity-70 transition-transform duration-[var(--duration-fast)] ease-[var(--ease)]${modelsOpen ? ' rotate-180' : ''}`} aria-hidden="true" />
           </button>
@@ -278,33 +335,25 @@ export function Header({ snapshot, sidebarOpen, onOpenSidebar, fileOpen, onToggl
             </div>
           ) : null}
         </div>
-        <Select
-          variant="glass"
-          ariaLabel="思考强度"
-          value={snapshot.thinkingLevel}
-          className="max-compact:hidden!"
-          leading={<Brain size={14} />}
-          options={thinkingOptions}
-          onChange={(level) => void controller.setThinkingLevel(level)}
-        />
-        <div className="relative ml-1 border-l border-line pl-1.5" ref={metricsRef}>
-          <button className="inline-flex h-[30px] items-center gap-1.5 rounded-[6px] border border-transparent px-[9px] text-[12px] text-secondary cursor-pointer transition-[color,background-color,border-color] duration-[var(--duration-fast)] hover:border-line hover:bg-elevated hover:text-primary active:scale-[0.97] max-compact:w-8 max-compact:justify-center max-compact:p-0" type="button" title="查看会话上下文" onClick={() => setMetricsOpen((value) => !value)}>
+
+        <div className="relative ml-0.5 border-l border-divider pl-1.5" ref={metricsRef}>
+          <button className="inline-flex h-[30px] items-center gap-1.5 rounded-[7px] border border-transparent px-[9px] text-[12px] text-secondary cursor-pointer transition-[color,background-color] duration-[var(--duration-fast)] hover:bg-glass-hover hover:text-primary active:bg-muted max-compact:w-8 max-compact:justify-center max-compact:p-0" type="button" title="查看会话上下文与预算" onClick={() => { setMetricsOpen((value) => !value); setInboxOpen(false); }}>
             <ChartNoAxesColumn size={16} />
             {contextKnown && used > 0 ? <span className={`font-mono text-[12px] leading-none whitespace-nowrap max-compact:hidden! ${percent >= 80 ? 'text-error' : percent >= 60 ? 'text-warning' : ''}`}>{total ? (percent === 0 ? '<1%' : `${percent}%`) : formatTokens(used)}</span> : null}
-            {snapshot.sessionTotalCost > 0 ? <span className="font-mono text-[12px] leading-none whitespace-nowrap max-compact:hidden!">${snapshot.sessionTotalCost.toFixed(4)}</span> : null}
+            {snapshot.sessionTotalCost > 0 ? <span className={`font-mono text-[12px] leading-none whitespace-nowrap max-compact:hidden! ${costBudgetState === 'exceeded' ? 'text-error' : costBudgetState === 'warning' ? 'text-warning' : ''}`}>${snapshot.sessionTotalCost.toFixed(4)}</span> : null}
           </button>
           {metricsOpen ? (
-            <div className="absolute right-0 top-[calc(100%_+_8px)] z-[1001] w-[330px] max-w-[calc(100vw_-_24px)] rounded-[12px] border border-line-hover bg-elevated p-[15px] shadow-lg">
+            <div className="absolute right-0 top-[calc(100%_+_8px)] z-[1001] w-[340px] max-w-[calc(100vw_-_24px)] rounded-[12px] border border-line-hover bg-elevated p-[15px] [box-shadow:var(--shadow-inset),var(--shadow-lg)]">
               <div className="mb-[11px] text-[12px] font-medium text-primary">会话上下文</div>
               {segments.length ? (
                 <>
                   <div className="mb-[11px] flex h-5 overflow-hidden rounded-[6px] border border-line bg-muted">{segments.filter((segment) => segment.tokens > 0).map((segment) => <div className={`h-full min-w-[2px] transition-[width] duration-[var(--duration-slow)] ease-[var(--ease)] ${CONTEXT_SEGMENT_COLORS[segment.key] || 'bg-transparent'}`} style={{ width: `${Math.min(100, (segment.tokens / total) * 100)}%` }} title={`${segment.label}: ${formatTokens(segment.tokens)}`} key={segment.key} />)}</div>
                   <div className="flex flex-col gap-1.5">{segments.map((segment) => <div className="flex items-center justify-between text-[12px] text-secondary" key={segment.key}><span className="flex items-center gap-1.5"><span className={`h-[7px] w-[7px] flex-none rounded-[6px] ${CONTEXT_DOT_COLORS[segment.key] || ''}`} />{segment.label}</span><span className="font-mono text-[12px] leading-[1.4] text-dim tabular-nums">{formatTokens(segment.tokens)}</span></div>)}</div>
-                  <div className="mt-2.5 flex items-center justify-between border-t border-line pt-[9px] font-mono text-[12px] leading-[1.4] text-dim"><span>已使用 {percent}%</span><span>{formatTokens(used)} / {formatTokens(total)}</span></div>
+                  <div className="mt-2.5 flex items-center justify-between border-t border-divider pt-[9px] font-mono text-[12px] leading-[1.4] text-dim"><span>已使用 {percent}%</span><span>{formatTokens(used)} / {formatTokens(total)}</span></div>
                   {percent >= 80 ? <button className="compact-btn mt-3 w-full" type="button" onClick={() => void controller.compact()}>压缩上下文</button> : null}
                 </>
-              ) : <div className="mt-2.5 flex items-center justify-between border-t border-line pt-[9px] font-mono text-[12px] leading-[1.4] text-dim"><span>{hasReportedContext && reportedTokens == null ? '压缩后等待下一次回复确认' : '尚无用量数据'}</span></div>}
-              <div className="mt-3 border-t border-line pt-2.5">
+              ) : <div className="mt-2.5 flex items-center justify-between border-t border-divider pt-[9px] font-mono text-[12px] leading-[1.4] text-dim"><span>{hasReportedContext && reportedTokens == null ? '压缩后等待下一次回复确认' : '尚无用量数据'}</span></div>}
+              <div className="mt-3 border-t border-divider pt-2.5">
                 <div className="mb-[11px] text-[12px] font-medium text-primary">用量与成本</div>
                 {usageRows.length ? (
                   <>
@@ -315,16 +364,16 @@ export function Header({ snapshot, sidebarOpen, onOpenSidebar, fileOpen, onToggl
                       <tbody>
                         {usageRows.map((row) => (
                           <tr key={row.model}>
-                            <td className="max-w-[110px] overflow-hidden border-t border-line px-1 py-[3px] text-left text-primary text-ellipsis whitespace-nowrap" title={row.model}>{shortModelName(row.model) || row.model}</td>
-                            <td className="border-t border-line px-1 py-[3px] text-right text-secondary">{row.messages}</td>
-                            <td className="border-t border-line px-1 py-[3px] text-right text-secondary">{formatTokens(row.input + row.cacheRead)}</td>
-                            <td className="border-t border-line px-1 py-[3px] text-right text-secondary">{formatTokens(row.output)}</td>
-                            <td className="border-t border-line px-1 py-[3px] text-right text-secondary">{row.cost ? `$${row.cost.toFixed(4)}` : '—'}</td>
+                            <td className="max-w-[110px] overflow-hidden border-t border-divider px-1 py-[3px] text-left text-primary text-ellipsis whitespace-nowrap" title={row.model}>{shortModelName(row.model) || row.model}</td>
+                            <td className="border-t border-divider px-1 py-[3px] text-right text-secondary">{row.messages}</td>
+                            <td className="border-t border-divider px-1 py-[3px] text-right text-secondary">{formatTokens(row.input + row.cacheRead)}</td>
+                            <td className="border-t border-divider px-1 py-[3px] text-right text-secondary">{formatTokens(row.output)}</td>
+                            <td className="border-t border-divider px-1 py-[3px] text-right text-secondary">{row.cost ? `$${row.cost.toFixed(4)}` : '—'}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
-                    <div className="mt-2.5 flex items-center justify-between border-t border-line pt-[9px] font-mono text-[12px] leading-[1.4] text-dim">
+                    <div className="mt-2.5 flex items-center justify-between border-t border-divider pt-[9px] font-mono text-[12px] leading-[1.4] text-dim">
                       <span>会话累计 {snapshot.sessionTotalCost ? `$${snapshot.sessionTotalCost.toFixed(4)}` : '$0.0000'}</span>
                       <button
                         className="rounded-[var(--radius-pill)] border border-line px-2 py-0.5 text-[12px] text-secondary hover:border-accent hover:text-accent-text"
@@ -340,12 +389,219 @@ export function Header({ snapshot, sidebarOpen, onOpenSidebar, fileOpen, onToggl
                       </button>
                     </div>
                   </>
-                ) : <div className="mt-2.5 flex items-center justify-between border-t border-line pt-[9px] font-mono text-[12px] leading-[1.4] text-dim"><span>本会话还没有产生用量记录</span></div>}
+                ) : <div className="mt-2.5 flex items-center justify-between border-t border-divider pt-[9px] font-mono text-[12px] leading-[1.4] text-dim"><span>本会话还没有产生用量记录</span></div>}
+              </div>
+              <div className="mt-3 border-t border-divider pt-2.5">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-medium text-primary">单会话费用预警</span>
+                  {budgetLimit ? (
+                    <span className={`font-mono text-[12px] tabular-nums ${costBudgetState === 'exceeded' ? 'text-error' : costBudgetState === 'warning' ? 'text-warning' : 'text-dim'}`}>${(snapshot.sessionTotalCost || 0).toFixed(2)} / ${budgetLimit}</span>
+                  ) : <span className="text-[12px] text-dim">未设置</span>}
+                </div>
+                <div className="grid grid-cols-4 gap-1">
+                  {BUDGET_PRESETS.map((preset) => {
+                    const active = budgetLimit === preset.value;
+                    return (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        className={`h-7 rounded-[6px] border text-[12px] font-medium cursor-pointer transition-colors duration-[var(--duration-fast)] ${active ? 'border-accent bg-accent-subtle text-accent-text' : 'border-line bg-muted text-secondary hover:border-line-hover hover:text-primary'}`}
+                        onClick={() => {
+                          setBudgetLimit(preset.value);
+                          writeSessionBudget(preset.value);
+                        }}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           ) : null}
         </div>
-        <button id="file-sidebar-toggle" className="icon-btn" type="button" title="打开文件栏" aria-label="打开文件栏" aria-expanded={fileOpen} onClick={onToggleFiles}><Folder size={17} /></button>
+        <div className="relative" ref={inboxRef}>
+          <button
+            className={`icon-btn relative${inboxOpen ? ' border-line! bg-muted! text-primary!' : ''}`}
+            type="button"
+            title="任务收件箱"
+            aria-label="打开任务收件箱"
+            aria-expanded={inboxOpen}
+            onClick={() => { setInboxOpen((value) => !value); setMetricsOpen(false); }}
+          >
+            <Bell size={16} />
+            {inboxBadgeCount > 0 ? (
+              <span className={`absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-mono text-[12px] leading-none text-white ${snapshot.extensionUiRequest ? 'bg-warning text-solid!' : failedAutomations.length ? 'bg-error' : 'bg-accent-strong'}`}>
+                {inboxBadgeCount}
+              </span>
+            ) : null}
+          </button>
+          {inboxOpen ? (
+            <div className="absolute right-0 top-[calc(100%_+_8px)] z-[1001] flex max-h-[460px] w-[min(360px,calc(100vw_-_24px))] flex-col overflow-hidden rounded-[12px] border border-line-hover bg-elevated [box-shadow:var(--shadow-inset),var(--shadow-lg)]" role="region" aria-label="任务收件箱">
+              <div className="flex items-center justify-between gap-2 border-b border-divider px-3.5 py-2.5">
+                <span className="text-[13px] font-medium text-primary">任务收件箱</span>
+                <span className="font-mono text-[12px] text-dim tabular-nums">{liveInstances.length} 实例 · {automations.length} 定时</span>
+              </div>
+              <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-3">
+                {snapshot.extensionUiRequest ? (
+                  <div className="rounded-[8px] border border-[color-mix(in_srgb,var(--warning)_36%,var(--border))] border-l-2 border-l-warning bg-[color-mix(in_srgb,var(--warning)_8%,var(--bg-panel))] p-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[12px] font-medium text-warning">等待工具执行授权</span>
+                      <button className="text-[12px] font-medium text-accent-text cursor-pointer hover:underline" type="button" onClick={() => { setInboxOpen(false); controller.returnToChat(); }}>去处理</button>
+                    </div>
+                    <p className="mt-1 mb-0 truncate text-[12px] text-secondary">{snapshot.extensionUiRequest.title || '当前会话有待确认操作'}</p>
+                  </div>
+                ) : null}
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between text-[12px] text-dim">
+                    <span>并行运行实例</span>
+                    <span className="font-mono tabular-nums">{liveInstances.length}</span>
+                  </div>
+                  {liveInstances.length ? (
+                    <div className="flex flex-col gap-1">
+                      {liveInstances.map((instance) => {
+                        const path = instance.projectPath || instance.project_path || '';
+                        const active = path === snapshot.workspace.path;
+                        const name = basename(path) || '无文件夹';
+                        return (
+                          <div className="flex items-center justify-between gap-2 rounded-[8px] border border-line bg-panel px-2.5 py-2" key={instance.pid ?? name}>
+                            <span className="flex min-w-0 items-center gap-2">
+                              <span className={`h-1.5 w-1.5 flex-none rounded-full ${active ? 'bg-accent' : 'bg-success'}`} />
+                              <span className="truncate text-[12px] font-medium text-primary" title={path}>{name}</span>
+                            </span>
+                            {active ? (
+                              <span className="flex-none text-[12px] text-accent-text">{snapshot.isStreaming ? '生成中' : '当前窗口'}</span>
+                            ) : instance.pid ? (
+                              <button className="rounded-[6px] border border-line bg-muted px-2 py-0.5 text-[12px] text-secondary cursor-pointer hover:border-line-hover hover:text-primary" type="button" onClick={() => { setInboxOpen(false); void controller.switchToInstance(instance.pid!); }}>切换</button>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : <div className="rounded-[8px] border border-dashed border-line px-3 py-2.5 text-[12px] text-dim">当前没有后台并行实例。</div>}
+                </div>
+                {pendingChangesCount > 0 ? (
+                  <div className="flex items-center justify-between gap-2 rounded-[8px] border border-line bg-panel px-2.5 py-2">
+                    <span className="text-[12px] text-secondary">当前工作区有 <strong className="font-mono text-primary">{pendingChangesCount}</strong> 个文件待审阅</span>
+                    <button className="rounded-[6px] border border-line bg-muted px-2 py-0.5 text-[12px] text-accent-text cursor-pointer hover:border-line-hover" type="button" onClick={() => { setInboxOpen(false); controller.setView('changes'); }}>审阅变更</button>
+                  </div>
+                ) : null}
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between text-[12px] text-dim">
+                    <span>定时任务</span>
+                    <button className="text-[12px] text-accent-text cursor-pointer hover:underline" type="button" onClick={() => { setInboxOpen(false); controller.setView('customization'); }}>管理</button>
+                  </div>
+                  {automations.length ? (
+                    <div className="flex flex-col gap-1">
+                      {automations.slice(0, 5).map((item) => {
+                        const failed = item.lastStatus?.startsWith('error');
+                        return (
+                          <div className="flex items-center justify-between gap-2 rounded-[8px] border border-line bg-panel px-2.5 py-2" key={item.id}>
+                            <span className="flex min-w-0 flex-col">
+                              <span className="truncate text-[12px] font-medium text-primary">{item.name}</span>
+                              <span className={`truncate text-[12px] ${failed ? 'text-error' : 'text-dim'}`}>{item.lastRunAt ? (failed ? item.lastStatus : '上次运行成功') : '尚未运行'}</span>
+                            </span>
+                            <button className="inline-flex h-6 items-center gap-1 rounded-[6px] border border-line bg-muted px-2 text-[12px] text-secondary cursor-pointer hover:border-line-hover hover:text-primary" type="button" onClick={() => { setInboxOpen(false); void controller.runAutomation(item.id); }}><Play size={10} /><span>运行</span></button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : <div className="rounded-[8px] border border-dashed border-line px-3 py-2.5 text-[12px] text-dim">还没有定时任务，可在「定制」中创建每日简报或自动检查。</div>}
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
+        {isDesktop ? (
+          <div className="relative" ref={permRef}>
+            <button
+              className={`inline-flex h-[30px] items-center gap-1.5 rounded-[7px] border px-2 text-[12px] font-medium cursor-pointer transition-[color,background-color,border-color] duration-[var(--duration-fast)] active:bg-muted max-compact:w-8 max-compact:justify-center max-compact:p-0 ${activePermissionMode === 'full-access' ? 'border-[color-mix(in_srgb,var(--warning)_48%,var(--border))] bg-[color-mix(in_srgb,var(--warning)_14%,var(--bg-panel))] text-warning hover:border-warning' : activePermissionMode === 'read-only' ? 'border-[color-mix(in_srgb,var(--tool-accent)_34%,var(--border))] bg-[color-mix(in_srgb,var(--tool-accent)_10%,var(--bg-panel))] text-tool-accent-text hover:border-[color-mix(in_srgb,var(--tool-accent)_50%,var(--border))]' : 'border-transparent text-secondary hover:bg-glass-hover hover:text-primary'}`}
+              type="button"
+              title={`工具执行权限：${activePermissionMeta.label}`}
+              aria-label={`工具执行权限：${activePermissionMeta.label}`}
+              aria-haspopup="menu"
+              aria-expanded={permOpen}
+              onClick={() => { setPermOpen((value) => !value); setModelsOpen(false); setMetricsOpen(false); setInboxOpen(false); }}
+            >
+              {activePermissionMode === 'full-access' ? (
+                <ShieldAlert size={14} className="flex-none" aria-hidden="true" />
+              ) : activePermissionMode === 'read-only' ? (
+                <Eye size={14} className="flex-none" aria-hidden="true" />
+              ) : (
+                <ShieldCheck size={14} className="flex-none" aria-hidden="true" />
+              )}
+              <span className="whitespace-nowrap max-narrow:hidden">{activePermissionMeta.shortLabel}</span>
+            </button>
+            {permOpen ? (
+              <div className="absolute right-0 top-[calc(100%_+_8px)] z-[1001] w-[300px] max-w-[calc(100vw_-_24px)] rounded-[12px] border border-line-hover bg-elevated p-3 [box-shadow:var(--shadow-inset),var(--shadow-lg)]" role="menu" aria-label="切换工具执行权限">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-medium text-primary">工具执行权限</span>
+                  <span className="font-mono text-[12px] text-dim">{activePermissionMeta.label}</span>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  {PERMISSION_MODES.map((item) => {
+                    const active = item.id === activePermissionMode;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={active}
+                        className={`flex flex-col items-start gap-0.5 rounded-[8px] border px-2.5 py-2 text-left cursor-pointer transition-[border-color,background-color] duration-[var(--duration-fast)] ${active ? (item.id === 'full-access' ? 'border-[color-mix(in_srgb,var(--warning)_50%,var(--border))] bg-[color-mix(in_srgb,var(--warning)_12%,var(--bg-panel))]' : 'border-accent bg-accent-subtle') : 'border-line bg-panel hover:border-line-hover hover:bg-muted'}`}
+                        onClick={() => void switchPermissionMode(item.id)}
+                      >
+                        <span className="flex w-full items-center justify-between gap-2 text-[12px] font-medium text-primary">
+                          <span>{item.label}</span>
+                          {active ? <Check size={12} className={item.id === 'full-access' ? 'text-warning' : 'text-accent-text'} /> : null}
+                        </span>
+                        <span className="text-[12px] leading-[1.45] text-dim">{item.description}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {!snapshot.workspace.noFolder && snapshot.workspace.path ? (
+                  <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-divider pt-2.5 text-[12px]">
+                    <span className="text-dim">当前项目：{currentProjectTrusted ? <strong className="text-success font-medium">已信任</strong> : <strong className="text-secondary font-medium">未信任</strong>}</span>
+                    <button
+                      type="button"
+                      className="rounded-[6px] border border-line bg-panel px-2 py-0.5 text-[12px] text-secondary cursor-pointer hover:border-line-hover hover:text-primary"
+                      onClick={() => {
+                        setPermOpen(false);
+                        void controller.setProjectTrusted(snapshot.workspace.path, !currentProjectTrusted);
+                      }}
+                    >
+                      {currentProjectTrusted ? '撤销信任' : '信任项目'}
+                    </button>
+                  </div>
+                ) : null}
+                <div className="mt-2 flex items-center justify-between gap-2 border-t border-divider pt-2 text-[12px]">
+                  <button
+                    type="button"
+                    className="border-0 bg-transparent p-0 text-[12px] text-accent-text cursor-pointer hover:underline"
+                    onClick={() => {
+                      setPermOpen(false);
+                      localStorage.setItem('pi-studio:settings-section', 'permissions');
+                      controller.setView('settings');
+                    }}
+                  >
+                    权限设置
+                  </button>
+                  <button
+                    type="button"
+                    className="border-0 bg-transparent p-0 text-[12px] text-secondary cursor-pointer hover:text-primary hover:underline"
+                    onClick={() => {
+                      setPermOpen(false);
+                      void controller.openAuditLog();
+                    }}
+                  >
+                    打开审计日志
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        <button id="file-sidebar-toggle" className={`icon-btn${fileOpen ? ' border-line! bg-muted! text-primary!' : ''}`} type="button" title={fileOpen ? '收起文件栏' : '打开文件栏'} aria-label="打开文件栏" aria-expanded={fileOpen} onClick={onToggleFiles}><Folder size={16} /></button>
       </div>
     </header>
   );
@@ -456,7 +712,14 @@ export function Composer({ snapshot, pendingFiles, editingMessage, onRemoveFile,
   const [mention, setMention] = useState<MentionMatch | null>(null);
   const [mentionFiles, setMentionFiles] = useState<Array<{ name: string; path: string }>>([]);
   const [mentionIndex, setMentionIndex] = useState(0);
+  const [memories, setMemories] = useState<MemoryEntry[]>(() => loadMemories());
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => subscribeMemories(() => setMemories(loadMemories())), []);
+  const activeMemories = useMemo(
+    () => activeMemoriesForWorkspace(memories, snapshot.workspace.noFolder ? '' : snapshot.workspace.path),
+    [memories, snapshot.workspace.noFolder, snapshot.workspace.path],
+  );
   const imageInputRef = useRef<HTMLInputElement>(null);
   const slashListRef = useRef<HTMLDivElement>(null);
   const optimizeRef = useRef<HTMLDivElement>(null);
@@ -772,7 +1035,14 @@ export function Composer({ snapshot, pendingFiles, editingMessage, onRemoveFile,
   };
 
   const removeFile = (file: FileAttachment) => {
-    setText((value) => value.replace(`${file.path} `, '').replace(file.path, ''));
+    const mentionToken = `@${relativeMention(file.path, snapshot.workspace.path || '')}`;
+    setText((value) =>
+      value
+        .replace(`${mentionToken} `, '')
+        .replace(mentionToken, '')
+        .replace(`${file.path} `, '')
+        .replace(file.path, ''),
+    );
     onRemoveFile(file.path);
   };
 
@@ -945,14 +1215,14 @@ export function Composer({ snapshot, pendingFiles, editingMessage, onRemoveFile,
     : null;
 
   return (
-    <div className="relative z-30 mt-0.5 flex-none overflow-visible border-0 border-t border-t-divider bg-canvas pt-[14px] pb-[15px] px-[max(20px,calc((100%_-_var(--composer-max-width))/2))] max-compact:px-2.5 max-compact:pt-2.5 max-compact:pb-2.5">
+    <div className="relative z-30 flex-none overflow-visible bg-canvas pt-2 pb-3.5 px-[max(20px,calc((100%_-_var(--composer-max-width))/2))] max-compact:px-2.5 max-compact:pt-1.5 max-compact:pb-2.5">
       {zoomedImage ? (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[rgba(0,0,0,0.74)] p-10 [backdrop-filter:blur(6px)] cursor-zoom-out" role="dialog" aria-modal="true" aria-label="附件预览" onClick={() => setZoomedImage(null)}>
-          <img src={`data:${zoomedImage.mimeType};base64,${zoomedImage.data}`} alt="附件预览" className="max-h-full max-w-full rounded-[8px] object-contain shadow-md" />
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[rgba(0,0,0,0.74)] p-10 [backdrop-filter:blur(6px)] animate-[dialogBackdropEnter_var(--duration-fast)_var(--ease)] cursor-zoom-out" role="dialog" aria-modal="true" aria-label="附件预览" onClick={() => setZoomedImage(null)}>
+          <img src={`data:${zoomedImage.mimeType};base64,${zoomedImage.data}`} alt="附件预览" className="max-h-full max-w-full rounded-[8px] object-contain shadow-md animate-[paletteEnter_var(--duration-fast)_var(--ease)]" />
           <button className="absolute right-[18px] top-[18px] inline-flex h-[30px] w-[30px] items-center justify-center rounded-full border-0 bg-[rgba(255,255,255,0.14)] p-0 text-white cursor-pointer hover:bg-[rgba(255,255,255,0.26)]" type="button" aria-label="关闭预览"><X size={14} /></button>
         </div>
       ) : null}
-      <div className="overflow-hidden rounded-[12px] border border-line bg-panel transition-[border-color] duration-[var(--duration-fast)] focus-within:border-accent">
+      <div className="overflow-hidden rounded-[14px] border border-line bg-panel [box-shadow:var(--shadow-inset),var(--shadow-md)] transition-[border-color,box-shadow] duration-[var(--duration-fast)] hover:border-line-hover focus-within:border-accent focus-within:[box-shadow:var(--shadow-inset),0_0_0_3px_var(--accent-subtle),var(--shadow-md)]">
         {planReadOnly ? (
           <div className="flex min-h-8 items-center gap-[7px] border-b border-b-[color-mix(in_srgb,var(--warning)_32%,var(--border))] bg-[color-mix(in_srgb,var(--warning)_10%,var(--bg-elevated))] px-3 py-[7px] text-[12px] leading-[1.45] text-[color-mix(in_srgb,var(--warning)_78%,var(--text-primary))]" role="status">
             <ShieldCheck size={13} />
@@ -1152,29 +1422,48 @@ export function Composer({ snapshot, pendingFiles, editingMessage, onRemoveFile,
               onPaste={handlePaste}
             />
           </div>
-          <div className="flex items-center justify-between gap-2 px-2 pb-2 pt-1.5">
+          <div className="flex items-center justify-between gap-2 border-t border-t-divider px-2.5 py-2">
             <div className="flex min-w-0 flex-nowrap items-center gap-1">
-              <div className="inline-grid flex-none grid-cols-[repeat(2,auto)] gap-px rounded-[7px] border border-line bg-muted p-0.5" role="group" aria-label="Agent 工作模式">
+              <div className="inline-grid flex-none grid-cols-[repeat(2,auto)] gap-0.5 rounded-[7px] border border-divider bg-muted p-0.5" role="group" aria-label="Agent 工作模式">
                 <button
-                  className={`inline-flex min-h-[26px] flex-none items-center gap-[5px] whitespace-nowrap rounded-[5px] border-0 bg-transparent px-2 text-[12px] font-medium cursor-pointer transition-[background-color,color] duration-[var(--duration-fast)] enabled:hover:text-primary max-compact:px-1.5 ${planReadOnly ? 'bg-[color-mix(in_srgb,var(--warning)_16%,var(--bg-elevated))]! text-[color-mix(in_srgb,var(--warning)_86%,var(--text-primary))]!' : 'text-dim'}`}
+                  className={`inline-flex min-h-[26px] flex-none items-center gap-[5px] whitespace-nowrap rounded-[5px] border border-transparent bg-transparent px-2 text-[12px] font-medium cursor-pointer transition-[background-color,color,border-color] duration-[var(--duration-fast)] enabled:hover:text-primary max-compact:px-1.5 ${planReadOnly ? 'border-[color-mix(in_srgb,var(--warning)_30%,var(--border))]! bg-[color-mix(in_srgb,var(--warning)_14%,var(--bg-elevated))]! text-[color-mix(in_srgb,var(--warning)_86%,var(--text-primary))]!' : 'text-dim'}`}
                   type="button"
                   aria-pressed={planReadOnly}
                   disabled={snapshot.isStreaming || snapshot.sessionSwitching}
                   onClick={() => void controller.enterPlan()}
                 ><ClipboardList size={12} aria-hidden="true" /><span>计划</span></button>
                 <button
-                  className={`inline-flex min-h-[26px] flex-none items-center gap-[5px] whitespace-nowrap rounded-[5px] border-0 bg-transparent px-2 text-[12px] font-medium cursor-pointer transition-[background-color,color] duration-[var(--duration-fast)] enabled:hover:text-primary max-compact:px-1.5 ${!planReadOnly ? 'bg-accent-subtle! text-accent-text!' : 'text-dim'}`}
+                  className={`inline-flex min-h-[26px] flex-none items-center gap-[5px] whitespace-nowrap rounded-[5px] border border-transparent bg-transparent px-2 text-[12px] font-medium cursor-pointer transition-[background-color,color,border-color] duration-[var(--duration-fast)] enabled:hover:text-primary max-compact:px-1.5 ${!planReadOnly ? 'border-[color-mix(in_srgb,var(--accent)_32%,var(--border))]! bg-accent-subtle! text-accent-text!' : 'text-dim'}`}
                   type="button"
                   aria-pressed={!planReadOnly}
                   disabled={snapshot.isStreaming || snapshot.sessionSwitching}
                   onClick={() => void controller.enterBuild()}
                 ><Hammer size={12} aria-hidden="true" /><span>构建</span></button>
               </div>
-              <span className="mx-0.5 h-4 w-px flex-none bg-line" aria-hidden="true" />
-              <button className="static inline-flex h-7 w-7 flex-none items-center justify-center rounded-[6px] border border-transparent bg-transparent text-secondary cursor-pointer transition-[color,background-color,border-color,transform] duration-[var(--duration-fast)] hover:border-line hover:bg-glass-hover hover:text-primary active:scale-[0.94]" type="button" title="命令（Ctrl+K）" aria-label="打开命令" onClick={onOpenCommands}><Plus size={16} /></button>
-              <button className="static inline-flex h-7 w-7 flex-none items-center justify-center rounded-[6px] border border-transparent bg-transparent text-secondary cursor-pointer transition-[color,background-color,border-color,transform] duration-[var(--duration-fast)] hover:border-line hover:bg-glass-hover hover:text-primary active:scale-[0.94]" type="button" title="添加图片" aria-label="添加图片" onClick={() => imageInputRef.current?.click()}><ImageIcon size={16} /></button>
+              <span className="mx-0.5 h-4 w-px flex-none bg-divider" aria-hidden="true" />
+              <button className="static inline-flex h-7 w-7 flex-none items-center justify-center rounded-[6px] border border-transparent bg-transparent text-secondary cursor-pointer transition-[color,background-color] duration-[var(--duration-fast)] hover:bg-glass-hover hover:text-primary active:bg-muted" type="button" title="命令（Ctrl+K）" aria-label="打开命令" onClick={onOpenCommands}><Plus size={16} /></button>
+              <button className="static inline-flex h-7 w-7 flex-none items-center justify-center rounded-[6px] border border-transparent bg-transparent text-secondary cursor-pointer transition-[color,background-color] duration-[var(--duration-fast)] hover:bg-glass-hover hover:text-primary active:bg-muted" type="button" title="添加图片" aria-label="添加图片" onClick={() => imageInputRef.current?.click()}><ImageIcon size={16} /></button>
+              <button
+                className={`static inline-flex h-7 items-center justify-center gap-1 rounded-[6px] border border-transparent bg-transparent px-1.5 text-[12px] cursor-pointer transition-[color,background-color] duration-[var(--duration-fast)] hover:bg-glass-hover hover:text-primary active:bg-muted ${activeMemories.length ? 'text-thinking-accent-text' : 'text-secondary'}`}
+                type="button"
+                title={activeMemories.length ? `注入 ${activeMemories.length} 条生效中的工作记忆` : '管理工作记忆（设置 - 记忆）'}
+                aria-label="注入工作记忆"
+                onClick={() => {
+                  if (!activeMemories.length) {
+                    localStorage.setItem('pi-studio:settings-section', 'memory');
+                    controller.setView('settings');
+                    return;
+                  }
+                  const block = formatMemoriesForPrompt(activeMemories);
+                  setText((current) => (current.startsWith('[工作记忆参考]') ? current : `${block}${current}`));
+                  textareaRef.current?.focus();
+                }}
+              >
+                <BookMarked size={15} />
+                {activeMemories.length ? <span className="font-mono text-[12px] tabular-nums max-compact:hidden">{activeMemories.length}</span> : null}
+              </button>
               <input ref={imageInputRef} type="file" accept="image/*" multiple hidden onChange={(event: ChangeEvent<HTMLInputElement>) => { if (event.target.files) void addFiles(event.target.files); event.target.value = ''; }} />
-              {recognitionRef.current || window.SpeechRecognition || window.webkitSpeechRecognition ? <button className={`static inline-flex h-7 w-7 flex-none items-center justify-center rounded-[6px] border border-transparent bg-transparent text-secondary cursor-pointer transition-[color,background-color,border-color,transform] duration-[var(--duration-fast)] hover:border-line hover:bg-glass-hover hover:text-primary active:scale-[0.94]${recording ? ' text-error! animate-[workbenchPulse_1.4s_ease-in-out_infinite]' : ''}`} type="button" title={recording ? '停止录音' : '语音输入'} aria-label={recording ? '停止录音' : '语音输入'} onClick={toggleRecording}><Mic size={16} /></button> : null}
+              {recognitionRef.current || window.SpeechRecognition || window.webkitSpeechRecognition ? <button className={`static inline-flex h-7 w-7 flex-none items-center justify-center rounded-[6px] border border-transparent bg-transparent text-secondary cursor-pointer transition-[color,background-color] duration-[var(--duration-fast)] hover:bg-glass-hover hover:text-primary active:bg-muted${recording ? ' text-error! animate-[workbenchPulse_1.4s_ease-in-out_infinite]' : ''}`} type="button" title={recording ? '停止录音' : '语音输入'} aria-label={recording ? '停止录音' : '语音输入'} onClick={toggleRecording}><Mic size={16} /></button> : null}
             </div>
             <div className="flex flex-none items-center gap-1">
               <div className="relative flex-none" ref={optimizeRef}>
@@ -1214,7 +1503,7 @@ export function Composer({ snapshot, pendingFiles, editingMessage, onRemoveFile,
                 options={thinkingOptions}
                 onChange={(level) => void controller.setThinkingLevel(level)}
               />
-              {!snapshot.isStreaming ? <button id="send-btn" className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-[7px] border-0 bg-accent-strong text-white cursor-pointer transition-[background-color,transform] duration-[var(--duration-fast)] hover:bg-accent-hover active:scale-[0.94] disabled:opacity-[0.42] disabled:cursor-not-allowed" type="submit" title="发送消息" aria-label="发送消息"><ArrowUp size={16} /></button> : <button id="abort-btn" className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-[7px] border-0 bg-error text-white cursor-pointer transition-[background-color,transform] duration-[var(--duration-fast)] hover:brightness-110 active:scale-[0.94] disabled:opacity-[0.42] disabled:cursor-not-allowed" type="button" title="停止生成（Esc）" aria-label="停止生成" onClick={() => controller.abort()}><Square size={12} className="fill-current" /></button>}
+              {!snapshot.isStreaming ? <button id="send-btn" className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-[7px] border border-[var(--btn-primary-border)] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)] [box-shadow:var(--btn-primary-shadow)] cursor-pointer transition-[background-color,opacity] duration-[var(--duration-fast)] enabled:hover:bg-[var(--btn-primary-hover)] enabled:active:translate-y-[0.5px] disabled:opacity-[0.3] disabled:shadow-none disabled:cursor-not-allowed" type="submit" disabled={!text.trim() && images.length === 0} title="发送消息" aria-label="发送消息"><ArrowUp size={16} /></button> : <button id="abort-btn" className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-[7px] border border-[color-mix(in_srgb,var(--error)_50%,var(--border))] bg-error text-white cursor-pointer transition-[filter] duration-[var(--duration-fast)] hover:brightness-110 active:translate-y-[0.5px] disabled:opacity-[0.42] disabled:cursor-not-allowed" type="button" title="停止生成（Esc）" aria-label="停止生成" onClick={() => controller.abort()}><Square size={12} className="fill-current" /></button>}
             </div>
           </div>
         </form>
@@ -1260,6 +1549,19 @@ export function CommandPalette({ open, onClose, onToggleSidebar, onToggleFiles, 
     { icon: FileText, label: '打开变更', description: '在主区域查看 Git 变更与差异', keywords: 'git changes diff 变更', action: () => controller.setView('changes') },
     { icon: Settings, label: '打开设置', description: '管理外观、运行时和桌面行为', keywords: 'settings preferences', action: () => controller.setView('settings') },
     { icon: Keyboard, label: '键盘快捷键', description: '查看全部快捷键与全局热键', shortcut: 'Ctrl+/', keywords: 'shortcuts hotkeys keyboard 快捷键', action: onShowShortcuts },
+    ...WORKFLOW_PRESETS.map((preset) => ({
+      icon: Sparkles,
+      label: `工作模式：${preset.label}`,
+      description: preset.description,
+      keywords: `workflow preset mode ${preset.id} ${preset.label} 工作模式 预设`,
+      action: async () => {
+        if (preset.mode === 'plan') await controller.enterPlan();
+        else await controller.enterBuild();
+        await controller.setThinkingLevel(preset.thinkingLevel);
+        if (window.tauDesktop.isTauri) await controller.setPermissionMode(preset.permissionMode);
+        notify(`已切换至「${preset.label}」`, preset.description, 'success');
+      },
+    })),
   ], [onShowShortcuts, onToggleFiles, onToggleSidebar]);
   const visible = commands.filter((command) => !query.trim() || `${command.label} ${command.description} ${command.keywords}`.toLowerCase().includes(query.toLowerCase()));
 
@@ -1302,9 +1604,19 @@ export function CommandPalette({ open, onClose, onToggleSidebar, onToggleFiles, 
     void Promise.resolve(command.action());
   };
   return (
-    <>
-      <div className="fixed inset-0 z-[500] bg-[rgba(3,5,9,0.6)] [backdrop-filter:blur(4px)]" onClick={onClose} />
-      <div className="fixed left-1/2 top-[12vh] z-[510] flex max-h-[min(600px,72vh)] w-[min(620px,calc(100vw_-_32px))] -translate-x-1/2 flex-col overflow-hidden rounded-[12px] border border-line-hover bg-elevated shadow-lg animate-[paletteEnter_var(--duration)_var(--ease)] max-compact:top-[8vh]" role="dialog" aria-modal="true" aria-label="命令面板" ref={dialogRef}>
+    <div
+      className="fixed inset-0 z-[500] flex items-start justify-center bg-[rgba(3,5,9,0.6)] px-4 pt-[12vh] [backdrop-filter:blur(4px)] animate-[dialogBackdropEnter_var(--duration-fast)_var(--ease)] max-compact:pt-[8vh]"
+      role="presentation"
+      onClick={onClose}
+    >
+      <div
+        className="flex max-h-[min(600px,72vh)] w-[min(620px,100%)] flex-col overflow-hidden rounded-[12px] border border-line-hover bg-elevated shadow-lg animate-[paletteEnter_var(--duration-fast)_var(--ease)] will-change-[opacity,transform]"
+        role="dialog"
+        aria-modal="true"
+        aria-label="命令面板"
+        ref={dialogRef}
+        onClick={(event) => event.stopPropagation()}
+      >
         <label className="flex h-[56px] flex-none items-center gap-3 border-b border-b-line px-4 text-dim"><Search size={16} /><input ref={inputRef} type="search" placeholder="搜索命令…" className="h-full flex-1 border-0 bg-transparent text-[14px] text-primary outline-none" value={query} onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }} onKeyDown={(event) => {
           if (event.key === 'ArrowDown') { event.preventDefault(); setActiveIndex((value) => Math.min(visible.length - 1, value + 1)); }
           if (event.key === 'ArrowUp') { event.preventDefault(); setActiveIndex((value) => Math.max(0, value - 1)); }
@@ -1317,7 +1629,7 @@ export function CommandPalette({ open, onClose, onToggleSidebar, onToggleFiles, 
         </div>
         <div className="flex flex-none gap-4 border-t border-t-line px-4 py-2.5 text-[12px] text-dim"><span><ArrowUp size={10} className="inline-block align-[-1px]" /><ArrowDown size={10} className="inline-block align-[-1px]" /> 选择</span><span>Enter 执行</span><span>Ctrl+/ 查看全部快捷键</span></div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -1363,8 +1675,8 @@ export function ExtensionDialog({ request }: { request: ExtensionUiRequest | nul
   const cancel = () => controller.respondToExtension(request, { cancelled: true });
   const title = request.title || ({ select: '请选择', confirm: '确认操作', input: '输入内容', editor: '编辑内容', notify: '扩展通知' } as Record<string, string>)[request.method] || '扩展请求';
   return (
-    <div id="dialog-container" className="fixed inset-0 z-[800] grid place-items-center bg-[rgba(3,5,9,0.58)] p-5 [backdrop-filter:blur(4px)]" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) cancel(); }}>
-      <div className={`w-[min(480px,100%)] max-h-[min(680px,86vh)] overflow-auto rounded-[12px] border border-line-hover bg-elevated p-5 shadow-lg animate-[paletteEnter_var(--duration)_var(--ease)]${request.method === 'editor' ? '' : ''}`} role="dialog" aria-modal="true" aria-label={title} onKeyDown={(event: ReactKeyboardEvent) => {
+    <div id="dialog-container" className="fixed inset-0 z-[800] grid place-items-center bg-[rgba(3,5,9,0.58)] p-5 [backdrop-filter:blur(4px)] animate-[dialogBackdropEnter_var(--duration-fast)_var(--ease)]" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) cancel(); }}>
+      <div className="w-[min(480px,100%)] max-h-[min(680px,86vh)] overflow-auto rounded-[12px] border border-line-hover bg-elevated p-5 shadow-lg animate-[paletteEnter_var(--duration-fast)_var(--ease)] will-change-[opacity,transform]" role="dialog" aria-modal="true" aria-label={title} onKeyDown={(event: ReactKeyboardEvent) => {
         if (event.key === 'Escape') { event.preventDefault(); cancel(); }
         if (event.key === 'Enter' && request.method === 'input') { event.preventDefault(); controller.respondToExtension(request, value.trim() ? { value: value.trim() } : { cancelled: true }); }
       }}>

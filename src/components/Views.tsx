@@ -24,18 +24,25 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
+  BookMarked,
+  Brain,
   Check,
   ChevronDown,
   ChevronUp,
+  Cpu,
   Download,
   ExternalLink,
   Eye,
   EyeOff,
+  FileText,
   Folder,
   LayoutGrid,
   Plus,
   RotateCw,
   Search,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
   X,
 } from 'lucide-react';
 import { confirmDialog } from './ConfirmDialog';
@@ -44,6 +51,33 @@ import { DEFAULT_OPTIMIZE_INSTRUCTION, readOptimizeTemplatePref } from '../lib/p
 import { DEFAULT_REASONING_PROFILE, availableThinkingLevels, migrateReasoningConfig, PI_REASONING_LEVELS, REASONING_UI_LABELS } from '../lib/reasoning';
 import { Select } from './Select';
 import { THINKING_LEVELS, thinkingLevelLabel } from '../lib/thinking';
+import {
+  deleteMemory,
+  loadMemories,
+  subscribeMemories,
+  toggleMemory,
+  upsertMemory,
+  type MemoryEntry,
+  type MemoryScope,
+} from '../lib/memory';
+import {
+  MCP_PRESETS,
+  SKILL_PRESETS,
+  deleteAgentSkill,
+  deleteMcpServer,
+  exportMcpJson,
+  formatSkillMarkdown,
+  loadAgentSkills,
+  loadMcpServers,
+  subscribeMcpSkills,
+  toggleAgentSkill,
+  toggleMcpServer,
+  upsertAgentSkill,
+  upsertMcpServer,
+  type AgentSkillConfig,
+  type McpServerConfig,
+  type McpTransport,
+} from '../lib/mcp-skills';
 
 const API_OPTIONS = [
   'openai-completions',
@@ -146,7 +180,7 @@ export function ProjectsView({ snapshot }: { snapshot: AppSnapshot }) {
               onClick={() => snapshot.noFolderActive ? controller.returnToChat() : void controller.launchChat()}
             >新建对话</button>
             <button
-              className="inline-flex h-8 flex-1 items-center rounded-lg border border-accent-strong bg-accent-strong px-3 text-[12px] font-medium text-white transition-colors duration-[var(--duration-fast)] hover:border-accent-hover hover:bg-accent-hover hover:text-white"
+              className="settings-action-btn primary flex-1"
               type="button"
               onClick={() => void controller.addProject()}
             >添加项目</button>
@@ -377,7 +411,7 @@ export function ChangesView({ snapshot }: { snapshot: AppSnapshot }) {
             </form>
           </div>
           <div className="mt-6 grid min-h-[min(620px,calc(100vh_-_230px))] grid-cols-[minmax(230px,31%)_minmax(0,1fr)] overflow-hidden rounded-xl border border-line bg-muted max-compact:mt-3 max-compact:grid-cols-1">
-            <aside className="min-w-0 max-h-[260px] overflow-auto border-b border-b-line bg-[var(--bg-base)] max-compact:max-h-[260px]">
+            <aside className="min-w-0 overflow-auto border-r border-r-divider bg-sidebar max-compact:max-h-[260px] max-compact:border-r-0 max-compact:border-b max-compact:border-b-divider">
               <div className="flex items-center justify-between gap-2 border-b border-b-line px-[13px] py-[13px] text-[12px] text-dim">
                 <span className="overflow-hidden font-mono font-medium text-primary text-ellipsis whitespace-nowrap">{git.branch || 'HEAD'}</span>
                 <span>{changeCount ? `${changeCount} 个文件有改动` : '工作区干净'}</span>
@@ -452,12 +486,13 @@ function runtimeSource(snapshot: AppSnapshot): string {
 }
 
 const SETTINGS_SECTIONS = [
-  ['appearance', '外观', '主题与界面外观'],
-  ['agent', '智能体', 'Pi 的思考与上下文行为'],
-  ['instructions', '项目', 'AGENTS.md 与隔离副本'],
-  ['permissions', '权限', '工具执行授权与项目信任'],
-  ['models', '模型', 'API 供应商、模型与推理预设'],
-  ['runtime', '运行时', 'Pi 运行时、桌面端与连接'],
+  ['appearance', '外观', '主题与界面外观', Sparkles],
+  ['agent', '智能体', 'Pi 的思考与上下文行为', Brain],
+  ['memory', '记忆', '跨会话工作记忆与个人偏好', BookMarked],
+  ['instructions', '项目', 'AGENTS.md 与隔离副本', FileText],
+  ['permissions', '权限', '工具执行授权与项目信任', ShieldCheck],
+  ['models', '模型', 'API 供应商、模型与推理预设', Cpu],
+  ['runtime', '运行时', 'Pi 运行时、桌面端与连接', Terminal],
 ] as const;
 
 const MODEL_ROLES: Array<[ModelRole, string, string]> = [
@@ -758,6 +793,123 @@ function ProjectInstructionsSection({ snapshot }: { snapshot: AppSnapshot }) {
   );
 }
 
+function WorkMemorySection({ snapshot }: { snapshot: AppSnapshot }) {
+  const [entries, setEntries] = useState<MemoryEntry[]>(() => loadMemories());
+  const [title, setTitle] = useState('');
+  const [content, setContent] = useState('');
+  const [scope, setScope] = useState<MemoryScope>('global');
+  const [filter, setFilter] = useState<'all' | 'global' | 'project'>('all');
+  const projectPath = snapshot.workspace.noFolder ? '' : snapshot.workspace.path;
+
+  useEffect(() => subscribeMemories(() => setEntries(loadMemories())), []);
+
+  const visible = entries.filter((item) => {
+    if (filter === 'global') return item.scope === 'global';
+    if (filter === 'project') return item.scope === 'project' && (!projectPath || item.projectPath === projectPath);
+    return true;
+  });
+
+  const add = () => {
+    if (!title.trim() || !content.trim()) return;
+    setEntries(upsertMemory({
+      title,
+      content,
+      scope: scope === 'project' && projectPath ? 'project' : 'global',
+      projectPath: scope === 'project' ? projectPath : undefined,
+      enabled: true,
+    }));
+    setTitle('');
+    setContent('');
+    notify('已保存工作记忆', '可在聊天输入框点击书签图标一键注入。', 'success');
+  };
+
+  return (
+    <>
+      <div className="pane-section">
+        <div className="pane-section-head">
+          <div>
+            <div className="pane-section-title">新增工作记忆</div>
+            <p className="pane-section-note">记录常用命令、代码风格偏好、架构约定或踩坑结论，启用后可在输入框一键注入给 Agent。</p>
+          </div>
+        </div>
+        <div className="grid gap-2.5">
+          <div className="grid grid-cols-[minmax(0,1fr)_140px] gap-2 max-compact:grid-cols-1">
+            <input
+              className="settings-text-input"
+              value={title}
+              placeholder="标题，例如：前端代码规范 / 发布前必跑检查"
+              onChange={(event) => setTitle(event.target.value)}
+            />
+            <Select
+              ariaLabel="记忆作用域"
+              value={scope}
+              options={[
+                { value: 'global', label: '全局记忆' },
+                { value: 'project', label: projectPath ? '当前项目' : '当前项目（未打开）', disabled: !projectPath },
+              ]}
+              onChange={(value) => setScope(value as MemoryScope)}
+            />
+          </div>
+          <textarea
+            className="settings-text-input min-h-[84px] resize-y py-2 leading-[1.55]"
+            value={content}
+            placeholder="写下希望 Agent 记住的具体上下文或约束…"
+            onChange={(event) => setContent(event.target.value)}
+          />
+          <div className="flex justify-end">
+            <button className="settings-action-btn primary" type="button" disabled={!title.trim() || !content.trim()} onClick={add}>保存记忆</button>
+          </div>
+        </div>
+      </div>
+      <div className="pane-section">
+        <div className="pane-section-head">
+          <div>
+            <div className="pane-section-title">已保存记忆（{visible.length}）</div>
+            <p className="pane-section-note">仅处于开启状态的全局记忆与当前项目记忆会被注入。</p>
+          </div>
+          <div className="inline-flex items-center gap-1">
+            {(['all', 'global', 'project'] as const).map((key) => (
+              <button
+                key={key}
+                type="button"
+                className={`catalog-filter${filter === key ? ' border-accent! bg-accent-subtle! text-accent-text!' : ''}`}
+                onClick={() => setFilter(key)}
+              >
+                {{ all: '全部', global: '全局', project: '当前项目' }[key]}
+              </button>
+            ))}
+          </div>
+        </div>
+        {visible.length ? (
+          <div className="flex flex-col gap-2">
+            {visible.map((item) => (
+              <div className="flex items-start justify-between gap-3 rounded-[10px] border border-line bg-muted px-3.5 py-2.5" key={item.id}>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <strong className={`text-[13px] font-medium ${item.enabled ? 'text-primary' : 'text-dim line-through'}`}>{item.title}</strong>
+                    <span className="catalog-tag">{item.scope === 'project' ? '项目' : '全局'}</span>
+                    {item.projectPath ? <span className="truncate font-mono text-[12px] text-dim" title={item.projectPath}>{basename(item.projectPath)}</span> : null}
+                  </div>
+                  <p className="mt-1 mb-0 whitespace-pre-wrap text-[12px] leading-[1.55] text-secondary">{item.content}</p>
+                </div>
+                <div className="flex flex-none items-center gap-2">
+                  <Toggle enabled={item.enabled} label={`启用记忆 ${item.title}`} onChange={() => setEntries(toggleMemory(item.id))} />
+                  <button className="settings-action-btn danger min-h-[28px]! px-2! text-[12px]!" type="button" onClick={() => setEntries(deleteMemory(item.id))}>删除</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="settings-empty-state">
+            <strong>还没有工作记忆</strong>
+            <p>在上方添加一条你的常用工作约束或项目背景，开启后可在输入框一键带入。</p>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
 type SettingsSection = (typeof SETTINGS_SECTIONS)[number][0];
 
 const SETTINGS_SECTION_KEY = 'pi-studio:settings-section';
@@ -780,19 +932,20 @@ export function SettingsView({ snapshot }: { snapshot: AppSnapshot }) {
   };
 
   return (
-    <section className="absolute inset-x-0 top-(--header-height) bottom-0 z-20 overflow-auto bg-canvas pt-[26px] pb-12 px-[clamp(16px,3vw,36px)] max-compact:pt-[30px] max-compact:pb-[50px] max-compact:px-[14px]">
+    <section className="absolute inset-x-0 top-(--header-height) bottom-0 z-20 overflow-auto bg-canvas bg-[image:var(--canvas-aura)] pt-[26px] pb-12 px-[clamp(16px,3vw,36px)] max-compact:pt-[30px] max-compact:pb-[50px] max-compact:px-[14px]">
       <div className="pane-layout">
         <nav className="pane-nav" aria-label="设置分类">
           <div className="pane-nav-title">设置</div>
-          {SETTINGS_SECTIONS.map(([id, label]) => (
+          {SETTINGS_SECTIONS.map(([id, label, , SectionIcon]) => (
             <button
-              className={`pane-nav-item${section === id ? ' bg-accent-subtle! text-accent-text! [font-weight:500]! before:absolute! before:inset-y-[7px]! before:left-0! before:w-0.5! before:rounded-r-[2px]! before:bg-accent! before:content-[""] max-narrow:border-[color-mix(in_srgb,var(--accent)_38%,var(--border))]! max-narrow:before:hidden!' : ''}`}
+              className={`pane-nav-item justify-start!${section === id ? ' bg-accent-subtle! text-accent-text! [font-weight:500]! before:absolute! before:inset-y-[7px]! before:left-0! before:w-0.5! before:rounded-r-[2px]! before:bg-accent! before:content-[""] max-narrow:border-[color-mix(in_srgb,var(--accent)_38%,var(--border))]! max-narrow:before:hidden!' : ''}`}
               type="button"
               key={id}
               aria-current={section === id ? 'page' : undefined}
               onClick={() => selectSection(id)}
             >
-              {label}
+              <SectionIcon size={14} className={`flex-none ${section === id ? 'text-accent-text' : 'text-dim'}`} aria-hidden="true" />
+              <span>{label}</span>
             </button>
           ))}
         </nav>
@@ -877,6 +1030,7 @@ export function SettingsView({ snapshot }: { snapshot: AppSnapshot }) {
             </div>
           ) : null}
 
+          {section === 'memory' ? <WorkMemorySection snapshot={snapshot} /> : null}
           {section === 'instructions' ? <ProjectInstructionsSection snapshot={snapshot} /> : null}
           {section === 'instructions' ? <WorktreeSection snapshot={snapshot} /> : null}
 
@@ -885,7 +1039,7 @@ export function SettingsView({ snapshot }: { snapshot: AppSnapshot }) {
               <div className="pane-section-head">
                 <div>
                   <div className="pane-section-title">工具执行权限</div>
-                  <p className="pane-section-note">控制 Pi 读取、修改文件和运行命令时的授权方式；变更会立即应用到当前会话。</p>
+                  <p className="pane-section-note">控制 Pi 读取、修改文件和运行命令时的授权方式；变更会立即应用到当前会话。串联命令、高危操作与敏感文件修改不会加入会话级自动放行。</p>
                 </div>
               </div>
               <div className="permission-mode-grid" role="radiogroup" aria-label="Pi 工具执行权限">
@@ -903,7 +1057,19 @@ export function SettingsView({ snapshot }: { snapshot: AppSnapshot }) {
                       aria-checked={active}
                       key={mode}
                       disabled={!window.tauDesktop.isTauri || !snapshot.settings}
-                      onClick={() => void controller.setPermissionMode(mode)}
+                      onClick={() => {
+                        if (mode === 'full-access' && !active) {
+                          void confirmDialog({
+                            title: '切换到「完全访问」权限？',
+                            message: '开启后，Pi 修改文件和执行终端命令时将不再弹窗确认，请确保当前工作区可信。',
+                            confirmLabel: '启用完全访问',
+                          }).then((ok) => {
+                            if (ok) void controller.setPermissionMode(mode);
+                          });
+                          return;
+                        }
+                        void controller.setPermissionMode(mode);
+                      }}
                     >
                       <span className="permission-mode-title">{title}</span>
                       <span className="permission-mode-description">{description}</span>
@@ -913,7 +1079,7 @@ export function SettingsView({ snapshot }: { snapshot: AppSnapshot }) {
               </div>
               <div className="mt-4 flex items-center justify-between gap-[18px] border-t border-t-line pt-[15px] max-compact:flex-col max-compact:items-start">
                 <div className="flex min-w-0 flex-col gap-1">
-                  <strong className="text-[12px] text-primary">项目可信任</strong>
+                  <strong className="text-[12px] text-primary">当前项目可信任</strong>
                   <span className="overflow-hidden text-[12px] leading-[1.45] text-dim text-ellipsis whitespace-nowrap" title={snapshot.workspace.path || undefined}>
                     {snapshot.workspace.noFolder || !snapshot.workspace.path
                       ? '无文件夹会话不加载项目级 .pi 资源。'
@@ -928,6 +1094,41 @@ export function SettingsView({ snapshot }: { snapshot: AppSnapshot }) {
                 })()}
               </div>
               {!snapshot.workspace.noFolder && snapshot.workspace.path ? <p className="settings-help">项目可信任变更会在下次启动该项目的 Pi 会话时生效。</p> : null}
+              <div className="mt-4 border-t border-t-line pt-[15px]">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <strong className="text-[12px] text-primary">已信任项目列表（{(snapshot.settings?.trustedProjectPaths || []).length}）</strong>
+                  <span className="text-[12px] text-dim">可随时撤销任意历史项目的 .pi 自动加载权限</span>
+                </div>
+                {(snapshot.settings?.trustedProjectPaths || []).length ? (
+                  <div className="flex flex-col gap-1.5">
+                    {(snapshot.settings?.trustedProjectPaths || []).map((projectPath) => {
+                      const isCurrent = !snapshot.workspace.noFolder && snapshot.workspace.path === projectPath;
+                      return (
+                        <div className="flex items-center justify-between gap-3 rounded-[8px] border border-line bg-muted px-3 py-2" key={projectPath}>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <strong className="truncate text-[12px] font-medium text-primary">{basename(projectPath) || projectPath}</strong>
+                              {isCurrent ? <span className="catalog-tag ok">当前项目</span> : null}
+                            </div>
+                            <div className="mt-0.5 truncate font-mono text-[12px] text-dim" title={projectPath}>{projectPath}</div>
+                          </div>
+                          <button
+                            className="settings-action-btn danger min-h-[28px]! px-2.5! text-[12px]!"
+                            type="button"
+                            onClick={() => void controller.setProjectTrusted(projectPath, false)}
+                          >
+                            撤销
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="rounded-[8px] border border-dashed border-line px-3 py-2.5 text-[12px] text-dim">
+                    还没有已信任的项目。所有项目默认忽略仓库内的 .pi 扩展与脚本。
+                  </div>
+                )}
+              </div>
               <div className="mt-4 flex items-center justify-between gap-[18px] border-t border-t-line pt-[15px] max-compact:flex-col max-compact:items-start">
                 <div className="flex min-w-0 flex-col gap-1">
                   <strong className="text-[12px] text-primary">操作审计日志</strong>
@@ -1196,7 +1397,7 @@ function ModelsProvidersSection({ snapshot }: { snapshot: AppSnapshot }) {
         <div className="settings-help">正在加载模型配置…</div>
       ) : null}
 
-      <div className="mt-[18px] grid grid-cols-[minmax(0,1fr)_minmax(360px,500px)] items-center gap-[18px] rounded-[8px] border border-[color-mix(in_srgb,var(--accent)_24%,var(--border))] bg-[color-mix(in_srgb,var(--accent-subtle)_42%,var(--bg-panel))] px-4 py-3.5 max-narrow:grid-cols-1">
+      <div className="mt-[18px] grid grid-cols-[minmax(0,1fr)_minmax(360px,500px)] items-center gap-[18px] rounded-[12px] border border-[color-mix(in_srgb,var(--accent)_28%,var(--border))] bg-[color-mix(in_srgb,var(--accent-subtle)_45%,var(--bg-panel))] px-4 py-3.5 [box-shadow:var(--shadow-inset),var(--shadow-sm)] max-narrow:grid-cols-1">
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="text-[12px] font-medium text-accent-text [font-weight:500]">PI 默认供应商</span>
           <strong className="overflow-hidden text-[13px] text-primary text-ellipsis whitespace-nowrap">{snapshot.defaultProvider || '尚未设置'}</strong>
@@ -1234,7 +1435,7 @@ function ModelsProvidersSection({ snapshot }: { snapshot: AppSnapshot }) {
         </div>
       </div>
 
-      <div className="my-[22px] mb-4 grid grid-cols-[minmax(0,1fr)_minmax(320px,460px)] items-center gap-6 rounded-[8px] border border-line bg-panel px-3.5 py-3 max-narrow:grid-cols-1">
+      <div className="my-[22px] mb-4 grid grid-cols-[minmax(0,1fr)_minmax(320px,460px)] items-center gap-6 rounded-[12px] border border-line bg-panel px-4 py-3 [box-shadow:var(--shadow-inset),var(--shadow-sm)] max-narrow:grid-cols-1">
         <div className="flex flex-col gap-0.5">
           <strong className="text-[13px]">供应商列表</strong>
           <span className="text-[12px] text-dim">{providers.length ? `${providers.length} 个已配置` : '添加一个 API 供应商开始使用'}</span>
@@ -1285,6 +1486,35 @@ function ModelsProvidersSection({ snapshot }: { snapshot: AppSnapshot }) {
           />
         ))}
       </div>
+      {dirty ? (
+        <div className="sticky bottom-3 z-30 mt-4 flex items-center justify-between gap-3 rounded-[12px] border border-[color-mix(in_srgb,var(--accent)_36%,var(--border))] bg-elevated px-4 py-2.5 [box-shadow:var(--shadow-inset),var(--shadow-lg)] animate-[toastEnter_var(--duration)_var(--ease)] max-compact:flex-col max-compact:items-stretch" role="status">
+          <span className="inline-flex items-center gap-2 text-[13px] font-medium text-primary">
+            <span className="h-2 w-2 flex-none rounded-full bg-warning" aria-hidden="true" />
+            模型配置有未保存的更改
+          </span>
+          <div className="flex flex-none items-center gap-2 max-compact:justify-end">
+            <button
+              className="settings-action-btn"
+              type="button"
+              disabled={snapshot.modelsConfigSaving}
+              onClick={() => {
+                setDraft(cloneConfig(snapshot.modelsConfig));
+                setDirty(false);
+              }}
+            >
+              放弃更改
+            </button>
+            <button
+              className="settings-action-btn primary"
+              type="button"
+              disabled={snapshot.modelsConfigSaving}
+              onClick={() => void save()}
+            >
+              {snapshot.modelsConfigSaving ? '保存中…' : '保存更改'}
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1384,7 +1614,7 @@ function ProviderCard({
   };
 
   return (
-    <article className={`overflow-hidden rounded-xl border bg-[color-mix(in_srgb,var(--bg-panel)_88%,transparent)] shadow-none transition-[border-color,box-shadow] duration-[var(--duration)] hover:border-line-hover${expanded ? ' border-[color-mix(in_srgb,var(--accent)_42%,var(--border))]! bg-muted!' : ' border-line'}`} data-provider-name={name}>
+    <article className={`overflow-hidden rounded-xl border bg-panel [box-shadow:var(--shadow-inset),var(--shadow-sm)] transition-[border-color,box-shadow] duration-[var(--duration)] hover:border-line-hover hover:[box-shadow:var(--shadow-inset),var(--shadow-md)]${expanded ? ' border-[color-mix(in_srgb,var(--accent)_42%,var(--border))]! bg-muted!' : ' border-line'}`} data-provider-name={name}>
       <button className="flex min-h-[72px] w-full items-center justify-between gap-[13px] border-0 bg-transparent px-[15px] py-[13px] text-left text-inherit cursor-pointer hover:bg-glass-hover max-compact:items-start" type="button" onClick={onToggle}>
         <span className="inline-flex h-[34px] w-[34px] flex-none items-center justify-center rounded-[8px] border border-[color-mix(in_srgb,var(--accent)_34%,var(--border))] bg-accent-subtle text-[13px] text-accent-text [font-weight:500]">{name.slice(0, 1).toUpperCase()}</span>
         <div className="flex min-w-0 flex-col gap-[5px]">
@@ -2173,10 +2403,301 @@ function PromptsView({ snapshot, mode = 'prompts' }: { snapshot: AppSnapshot; mo
   );
 }
 
+function McpServersView() {
+  const [servers, setServers] = useState<McpServerConfig[]>(() => loadMcpServers());
+  const [name, setName] = useState('');
+  const [transport, setTransport] = useState<McpTransport>('stdio');
+  const [command, setCommand] = useState('npx');
+  const [argsText, setArgsText] = useState('');
+  const [url, setUrl] = useState('');
+  const [description, setDescription] = useState('');
+
+  useEffect(() => subscribeMcpSkills(() => setServers(loadMcpServers())), []);
+
+  const add = () => {
+    if (!name.trim()) return;
+    if (transport === 'stdio' && !command.trim()) return;
+    if (transport !== 'stdio' && !url.trim()) return;
+    setServers(upsertMcpServer({
+      name,
+      transport,
+      command: transport === 'stdio' ? command : undefined,
+      args: transport === 'stdio' ? argsText.trim().split(/\s+/).filter(Boolean) : undefined,
+      url: transport !== 'stdio' ? url : undefined,
+      description,
+      enabled: true,
+    }));
+    setName('');
+    setArgsText('');
+    setUrl('');
+    setDescription('');
+    notify('已添加 MCP 服务器', '可点击「复制 mcp.json」一键同步到支持 MCP 的运行时。', 'success');
+  };
+
+  return (
+    <>
+      <div className="pane-section">
+        <div className="pane-section-head">
+          <div>
+            <div className="pane-section-title">常用 MCP 快捷模板</div>
+            <p className="pane-section-note">一键导入常用外部工具连接器（GitHub、文件系统、网页抓取、浏览器自动化、数据库）。</p>
+          </div>
+          <div className="pane-section-actions">
+            <button
+              className="settings-action-btn"
+              type="button"
+              disabled={!servers.some((item) => item.enabled)}
+              onClick={() => {
+                void navigator.clipboard.writeText(exportMcpJson(servers));
+                notify('已复制 mcp.json', '已写入剪贴板，可直接粘贴至 MCP 配置文件。', 'success');
+              }}
+            >
+              复制 mcp.json
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2">
+          {MCP_PRESETS.map((preset) => {
+            const added = servers.some((item) => item.name.toLowerCase() === preset.name.toLowerCase());
+            return (
+              <div className="flex flex-col justify-between gap-2 rounded-[10px] border border-line bg-muted p-3" key={preset.name}>
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <strong className="font-mono text-[12px] font-medium text-primary">{preset.name}</strong>
+                    <span className="catalog-tag">{preset.transport}</span>
+                  </div>
+                  <p className="mt-1 mb-0 text-[12px] leading-[1.45] text-dim">{preset.description}</p>
+                </div>
+                <button
+                  className={`settings-action-btn min-h-[28px]! text-[12px]! ${added ? '' : 'primary'}`}
+                  type="button"
+                  disabled={added}
+                  onClick={() => {
+                    setServers(upsertMcpServer({ ...preset, enabled: true }));
+                    notify('已添加 MCP 模板', `已启用 ${preset.name} 连接器。`, 'success');
+                  }}
+                >
+                  {added ? '已添加' : '一键添加'}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="pane-section">
+        <div className="pane-section-head">
+          <div>
+            <div className="pane-section-title">添加自定义 MCP 服务器</div>
+            <p className="pane-section-note">支持本地 stdio 命令或远程 SSE / HTTP 端点。</p>
+          </div>
+        </div>
+        <div className="grid gap-2.5">
+          <div className="grid grid-cols-[minmax(0,1fr)_130px] gap-2 max-compact:grid-cols-1">
+            <input className="settings-text-input font-mono" value={name} placeholder="服务器名称，例如 notion / linear" onChange={(event) => setName(event.target.value)} />
+            <Select
+              ariaLabel="传输协议"
+              value={transport}
+              options={[
+                { value: 'stdio', label: 'stdio' },
+                { value: 'sse', label: 'sse' },
+                { value: 'http', label: 'http' },
+              ]}
+              onChange={(value) => setTransport(value as McpTransport)}
+            />
+          </div>
+          {transport === 'stdio' ? (
+            <div className="grid grid-cols-[140px_minmax(0,1fr)] gap-2 max-compact:grid-cols-1">
+              <input className="settings-text-input font-mono" value={command} placeholder="命令，例如 npx" onChange={(event) => setCommand(event.target.value)} />
+              <input className="settings-text-input font-mono" value={argsText} placeholder="参数（空格分隔），例如 -y @modelcontextprotocol/server-github" onChange={(event) => setArgsText(event.target.value)} />
+            </div>
+          ) : (
+            <input className="settings-text-input font-mono" value={url} placeholder="https://mcp.example.com/sse" onChange={(event) => setUrl(event.target.value)} />
+          )}
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 max-compact:grid-cols-1">
+            <input className="settings-text-input" value={description} placeholder="用途说明（可选）" onChange={(event) => setDescription(event.target.value)} />
+            <button className="settings-action-btn primary" type="button" disabled={!name.trim() || (transport === 'stdio' ? !command.trim() : !url.trim())} onClick={add}>添加服务器</button>
+          </div>
+        </div>
+      </div>
+
+      <div className="pane-section">
+        <div className="pane-section-head">
+          <div>
+            <div className="pane-section-title">已配置 MCP 服务器（{servers.length}）</div>
+          </div>
+        </div>
+        {servers.length ? (
+          <div className="flex flex-col gap-2">
+            {servers.map((item) => (
+              <div className="flex items-center justify-between gap-3 rounded-[10px] border border-line bg-muted px-3.5 py-2.5" key={item.id}>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <strong className={`font-mono text-[13px] font-medium ${item.enabled ? 'text-primary' : 'text-dim line-through'}`}>{item.name}</strong>
+                    <span className="catalog-tag">{item.transport}</span>
+                  </div>
+                  <div className="mt-0.5 truncate font-mono text-[12px] text-dim">
+                    {item.transport === 'stdio' ? `${item.command || ''} ${(item.args || []).join(' ')}`.trim() : item.url}
+                  </div>
+                  {item.description ? <div className="mt-0.5 text-[12px] text-secondary">{item.description}</div> : null}
+                </div>
+                <div className="flex flex-none items-center gap-2">
+                  <Toggle enabled={item.enabled} label={`启用 MCP ${item.name}`} onChange={() => setServers(toggleMcpServer(item.id))} />
+                  <button className="settings-action-btn danger min-h-[28px]! px-2! text-[12px]!" type="button" onClick={() => setServers(deleteMcpServer(item.id))}>删除</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="settings-empty-state">
+            <strong>还没有配置 MCP 服务器</strong>
+            <p>可以从上方一键导入常用连接器，或添加自定义 stdio / SSE 服务器。</p>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+function AgentSkillsView() {
+  const [skills, setSkills] = useState<AgentSkillConfig[]>(() => loadAgentSkills());
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [body, setBody] = useState('');
+
+  useEffect(() => subscribeMcpSkills(() => setSkills(loadAgentSkills())), []);
+
+  const add = () => {
+    if (!name.trim() || !body.trim()) return;
+    setSkills(upsertAgentSkill({ name, description: description || name, body, enabled: true }));
+    setName('');
+    setDescription('');
+    setBody('');
+    notify('已保存工作技能', '支持一键复制标准 SKILL.md 或直接带入聊天使用。', 'success');
+  };
+
+  return (
+    <>
+      <div className="pane-section">
+        <div className="pane-section-head">
+          <div>
+            <div className="pane-section-title">工作 Agent 技能模板（SKILL.md）</div>
+            <p className="pane-section-note">按标准 YAML Frontmatter 组织的任务手册，按需调用、避免占满上下文。</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-2">
+          {SKILL_PRESETS.map((preset) => {
+            const added = skills.some((item) => item.name === preset.name);
+            return (
+              <div className="flex flex-col justify-between gap-2 rounded-[10px] border border-line bg-muted p-3" key={preset.name}>
+                <div>
+                  <strong className="font-mono text-[12px] font-medium text-primary">{preset.name}</strong>
+                  <p className="mt-1 mb-0 text-[12px] leading-[1.45] text-dim">{preset.description}</p>
+                </div>
+                <button
+                  className={`settings-action-btn min-h-[28px]! text-[12px]! ${added ? '' : 'primary'}`}
+                  type="button"
+                  disabled={added}
+                  onClick={() => {
+                    setSkills(upsertAgentSkill({ ...preset, enabled: true }));
+                    notify('已导入技能模板', `已添加 ${preset.name}。`, 'success');
+                  }}
+                >
+                  {added ? '已添加' : '一键导入'}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="pane-section">
+        <div className="pane-section-head">
+          <div>
+            <div className="pane-section-title">新建技能（SKILL.md）</div>
+          </div>
+        </div>
+        <div className="grid gap-2.5">
+          <div className="grid grid-cols-[200px_minmax(0,1fr)] gap-2 max-compact:grid-cols-1">
+            <input className="settings-text-input font-mono" value={name} placeholder="技能标识，例如 release-check" onChange={(event) => setName(event.target.value)} />
+            <input className="settings-text-input" value={description} placeholder="触发条件与能力简介" onChange={(event) => setDescription(event.target.value)} />
+          </div>
+          <textarea className="settings-text-input min-h-[120px] resize-y py-2 font-mono leading-[1.55]" value={body} placeholder="# 执行步骤\n\n1. ..." onChange={(event) => setBody(event.target.value)} />
+          <div className="flex justify-end">
+            <button className="settings-action-btn primary" type="button" disabled={!name.trim() || !body.trim()} onClick={add}>保存技能</button>
+          </div>
+        </div>
+      </div>
+
+      <div className="pane-section">
+        <div className="pane-section-head">
+          <div>
+            <div className="pane-section-title">已保存技能（{skills.length}）</div>
+          </div>
+        </div>
+        {skills.length ? (
+          <div className="flex flex-col gap-2">
+            {skills.map((skill) => (
+              <div className="flex items-start justify-between gap-3 rounded-[10px] border border-line bg-muted px-3.5 py-2.5" key={skill.id}>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <strong className={`font-mono text-[13px] font-medium ${skill.enabled ? 'text-primary' : 'text-dim line-through'}`}>{skill.name}</strong>
+                    <span className="catalog-tag">SKILL.md</span>
+                  </div>
+                  <p className="mt-1 mb-0 text-[12px] leading-[1.5] text-secondary">{skill.description}</p>
+                </div>
+                <div className="flex flex-none flex-wrap items-center gap-1.5">
+                  <button
+                    className="settings-action-btn min-h-[28px]! px-2! text-[12px]!"
+                    type="button"
+                    onClick={() => {
+                      controller.returnToChat();
+                      window.setTimeout(() => {
+                        window.dispatchEvent(new CustomEvent('pi-studio:prefill-composer', {
+                          detail: { prompt: `[使用技能: ${skill.name}]\n${skill.body}\n\n请按上述流程开始执行：` },
+                        }));
+                      }, 30);
+                    }}
+                  >
+                    带入聊天
+                  </button>
+                  <button
+                    className="settings-action-btn min-h-[28px]! px-2! text-[12px]!"
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(formatSkillMarkdown(skill));
+                      notify('已复制 SKILL.md', `${skill.name}/SKILL.md 已写入剪贴板。`, 'success');
+                    }}
+                  >
+                    复制 MD
+                  </button>
+                  <Toggle enabled={skill.enabled} label={`启用技能 ${skill.name}`} onChange={() => setSkills(toggleAgentSkill(skill.id))} />
+                  <button className="settings-action-btn danger min-h-[28px]! px-2! text-[12px]!" type="button" onClick={() => setSkills(deleteAgentSkill(skill.id))}>删除</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="settings-empty-state">
+            <strong>还没有自定义技能</strong>
+            <p>可以从上方导入内置工作流手册，或编写符合 SKILL.md 规范的新技能。</p>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
 export function CustomizationView({ snapshot }: { snapshot: AppSnapshot }) {
   // A composer menu item can request this pane with the optimizer tab up;
   // consumePendingCustomizationTab() is that one-shot request (or null).
-  const [tab, setTab] = useState<'extensions' | 'packages' | 'prompts' | 'optimize' | 'automations'>(() => controller.consumePendingCustomizationTab() || 'extensions');
+  const [tab, setTab] = useState<'extensions' | 'packages' | 'mcp' | 'skills' | 'prompts' | 'optimize' | 'automations'>(() => controller.consumePendingCustomizationTab() || 'extensions');
+  const [mcpCount, setMcpCount] = useState(() => loadMcpServers().length);
+  const [skillsCount, setSkillsCount] = useState(() => loadAgentSkills().length);
+  useEffect(() => subscribeMcpSkills(() => {
+    setMcpCount(loadMcpServers().length);
+    setSkillsCount(loadAgentSkills().length);
+  }), []);
   const extensionCount = snapshot.extensions?.extensions.length || 0;
   const packageCount = snapshot.packages?.packages.length || 0;
   const promptTemplates = snapshot.prompts?.templates || [];
@@ -2185,13 +2706,15 @@ export function CustomizationView({ snapshot }: { snapshot: AppSnapshot }) {
   const tabs = [
     { id: 'extensions' as const, label: '扩展', count: extensionCount, subtitle: '为 Pi 添加独立扩展，安装后在下次会话生效。' },
     { id: 'packages' as const, label: '软件包', count: packageCount, subtitle: '安装包含扩展、技能、提示模板和主题的软件包。' },
+    { id: 'mcp' as const, label: 'MCP 服务器', count: mcpCount, subtitle: '可视化管理外部 MCP 工具连接器，并一键导出标准 mcp.json。' },
+    { id: 'skills' as const, label: '工作技能', count: skillsCount, subtitle: '管理标准 SKILL.md 业务手册，支持一键带入对话执行。' },
     { id: 'prompts' as const, label: '提示模板', count: promptCount, subtitle: '把常用提示存成 Markdown 模板，在输入框里用 /名称 调用。' },
     { id: 'optimize' as const, label: '输入优化', count: optimizeCount, subtitle: '管理输入框「AI 优化输入」的改写指令模板，正文支持 {{input}} 占位符。' },
     { id: 'automations' as const, label: '定时任务', count: snapshot.automations.length, subtitle: '让 Pi 按计划自己跑：每日简报、依赖检查、CI 失败分析。结果写进对应项目的会话。' },
   ];
   const current = tabs.find((item) => item.id === tab) || tabs[0];
   return (
-    <section className="absolute inset-x-0 top-(--header-height) bottom-0 z-20 overflow-auto bg-canvas pt-[26px] pb-12 px-[clamp(16px,3vw,36px)] max-compact:pt-[30px] max-compact:pb-[50px] max-compact:px-[14px]" aria-label="定制">
+    <section className="absolute inset-x-0 top-(--header-height) bottom-0 z-20 overflow-auto bg-canvas bg-[image:var(--canvas-aura)] pt-[26px] pb-12 px-[clamp(16px,3vw,36px)] max-compact:pt-[30px] max-compact:pb-[50px] max-compact:px-[14px]" aria-label="定制">
       <div className="pane-layout">
         <nav className="pane-nav" aria-label="定制内容">
           <div className="pane-nav-title">定制</div>
@@ -2221,6 +2744,8 @@ export function CustomizationView({ snapshot }: { snapshot: AppSnapshot }) {
           </div>
           {tab === 'extensions' ? <ExtensionsView snapshot={snapshot} /> : null}
           {tab === 'packages' ? <PackagesView snapshot={snapshot} /> : null}
+          {tab === 'mcp' ? <McpServersView /> : null}
+          {tab === 'skills' ? <AgentSkillsView /> : null}
           {tab === 'prompts' ? <PromptsView snapshot={snapshot} /> : null}
           {tab === 'optimize' ? <PromptsView snapshot={snapshot} mode="optimize" /> : null}
           {tab === 'automations' ? <AutomationsView snapshot={snapshot} /> : null}

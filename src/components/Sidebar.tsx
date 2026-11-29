@@ -25,7 +25,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { confirmDialog } from './ConfirmDialog';
+import { confirmDialog, promptDialog } from './ConfirmDialog';
 
 interface SidebarProps {
   snapshot: AppSnapshot;
@@ -79,9 +79,15 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
 
   const startIsolated = async () => {
-    const label = window.prompt('给这个任务起个短名字（用于隔离副本目录）', 'task');
+    const label = await promptDialog({
+      title: '创建独立副本（worktree）',
+      message: '给这个任务起个短名字，将用于隔离副本目录与分支标识。',
+      placeholder: '例如 fix-login 或 task',
+      defaultValue: 'task',
+      confirmLabel: '创建副本',
+    });
     if (label === null) return;
-    await controller.newIsolatedSession(label);
+    await controller.newIsolatedSession(label.trim() || 'task');
   };
 
   useEffect(() => {
@@ -255,11 +261,11 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
 
   return (
     <>
-      <aside className={`relative z-[120] flex h-full w-(--sidebar-width) min-w-(--sidebar-width) flex-col overflow-hidden border-0 border-r border-r-line bg-sidebar [transition:margin-left_var(--duration-slow)_var(--ease),transform_var(--duration-slow)_var(--ease)] max-compact:fixed! max-compact:top-0 max-compact:bottom-0 max-compact:left-0 max-compact:z-[310] max-compact:w-[min(var(--sidebar-width),88vw)]! max-compact:min-w-[min(var(--sidebar-width),88vw)]! max-compact:max-w-none! max-compact:shadow-lg max-compact:m-0!${open ? ' max-compact:translate-x-0' : ' -ml-[calc(var(--sidebar-width)_+_5px)] max-compact:ml-0! max-compact:translate-x-[-102%]'}`} id="sidebar" aria-label="会话导航">
-        <header className="flex min-h-(--header-height) items-center gap-1 border-b border-line pl-2 pr-1.5 [-webkit-app-region:drag]">
-          <button className="workspace-chip group" type="button" title={`${workspaceLabel} · ${workspacePath}`} onClick={() => controller.setView('projects')}>
-            <img src="/icons/tau-192.png" alt="" className="h-[19px] w-[19px] flex-none rounded-[6px]" />
-            <span className="min-w-0 flex-1 overflow-hidden text-[13px] [font-weight:500] text-ellipsis whitespace-nowrap">{workspaceLabel}</span>
+      <aside className={`relative z-[120] flex h-full w-(--sidebar-width) min-w-(--sidebar-width) flex-col overflow-hidden border-0 border-r border-r-divider bg-sidebar [transition:margin-left_var(--duration-slow)_var(--ease),transform_var(--duration-slow)_var(--ease)] max-compact:fixed! max-compact:top-0 max-compact:bottom-0 max-compact:left-0 max-compact:z-[310] max-compact:w-[min(var(--sidebar-width),88vw)]! max-compact:min-w-[min(var(--sidebar-width),88vw)]! max-compact:max-w-none! max-compact:shadow-lg max-compact:m-0!${open ? ' max-compact:translate-x-0' : ' -ml-[calc(var(--sidebar-width)_+_5px)] max-compact:ml-0! max-compact:translate-x-[-102%]'}`} id="sidebar" aria-label="会话导航">
+        <header className="flex min-h-(--header-height) items-center justify-between gap-1 border-b border-divider pl-2 pr-1.5 [-webkit-app-region:drag]">
+          <button className="workspace-chip group flex-1 px-2 py-1.5 text-left" type="button" title={`${workspaceLabel} · ${workspacePath}`} onClick={() => controller.setView('projects')}>
+            <img src="/icons/picode-logo.svg" alt="" className="h-[20px] w-[20px] flex-none rounded-[6px]" />
+            <span className="min-w-0 flex-1 overflow-hidden text-[13px] [font-weight:500] text-primary text-ellipsis whitespace-nowrap">{workspaceLabel}</span>
             <ChevronRight size={13} className="flex-none rotate-90 text-ghost group-hover:text-secondary" />
           </button>
           <button className="icon-btn sidebar-collapse-btn max-compact:hidden!" type="button" onClick={onToggle} title={open ? '折叠会话栏' : '展开会话栏'} aria-expanded={open}>
@@ -269,18 +275,32 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
 
         <div className="flex gap-[5px] px-[9px] pt-[9px] pb-2">
           <label className="flex h-8 min-w-0 flex-1 items-center gap-[7px] rounded-lg border border-line bg-muted px-[9px] text-dim transition-[border-color,box-shadow,background-color,color] duration-[var(--duration-fast)] hover:border-line-hover focus-within:border-accent focus-within:bg-panel focus-within:text-primary focus-within:shadow-[0_0_0_2px_var(--accent-subtle)]">
-            <Search size={13} />
+            <Search size={13} className="flex-none" />
             <input type="search" className="h-full w-full min-w-0 border-0 bg-transparent p-0 text-[13px] text-primary shadow-none outline-none placeholder:text-dim focus:border-0 focus:bg-transparent focus:shadow-none [&::-webkit-search-cancel-button]:hidden" placeholder="搜索会话" value={query} onChange={(event) => setQuery(event.target.value)} />
+            {query ? (
+              <button
+                type="button"
+                className="inline-flex h-5 w-5 flex-none items-center justify-center rounded-[5px] border-0 bg-transparent p-0 text-dim cursor-pointer transition-colors duration-[var(--duration-fast)] hover:bg-glass-hover hover:text-primary"
+                aria-label="清除搜索"
+                title="清除搜索"
+                onClick={(event) => {
+                  event.preventDefault();
+                  setQuery('');
+                }}
+              >
+                <X size={12} />
+              </button>
+            ) : null}
           </label>
-          <button className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-lg border border-transparent text-secondary cursor-pointer transition-[color,background-color,border-color,transform] duration-[var(--duration-fast)] hover:border-line hover:bg-glass-hover hover:text-primary active:scale-[0.94]" type="button" title="刷新会话" aria-label="刷新会话" onClick={() => void controller.loadSessions()}>
+          <button className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-[7px] border border-transparent text-secondary cursor-pointer transition-[color,background-color] duration-[var(--duration-fast)] hover:bg-glass-hover hover:text-primary active:bg-muted" type="button" title="刷新会话" aria-label="刷新会话" onClick={() => void controller.loadSessions()}>
             <RotateCw size={14} />
           </button>
-          <div className="relative flex items-center">
-            <button className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-l-lg rounded-r-none bg-accent-strong text-white cursor-pointer transition-[background-color,transform] duration-[var(--duration-fast)] hover:bg-accent-hover active:scale-[0.94]" type="button" title="新建会话 (Ctrl+N)" aria-label="新建会话" onClick={() => void controller.newSession()}>
+          <div className="relative flex items-center rounded-[7px] border border-[var(--btn-primary-border)] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)] [box-shadow:var(--btn-primary-shadow)]">
+            <button className="inline-flex h-[30px] w-8 flex-none items-center justify-center rounded-l-[6px] rounded-r-none bg-transparent text-inherit cursor-pointer transition-colors duration-[var(--duration-fast)] hover:bg-[var(--btn-primary-hover)] active:translate-y-[0.5px]" type="button" title="新建会话 (Ctrl+N)" aria-label="新建会话" onClick={() => void controller.newSession()}>
               <Plus size={15} />
             </button>
             <button
-              className="inline-flex h-8 w-[22px] flex-none items-center justify-center rounded-r-lg rounded-l-none border-l border-l-[color-mix(in_srgb,white_24%,transparent)] bg-accent-strong text-white cursor-pointer transition-[background-color,transform] duration-[var(--duration-fast)] hover:bg-accent-hover active:scale-[0.94]"
+              className="inline-flex h-[30px] w-[22px] flex-none items-center justify-center rounded-r-[6px] rounded-l-none border-l border-l-[color-mix(in_srgb,var(--btn-primary-fg)_18%,transparent)] bg-transparent text-inherit cursor-pointer transition-colors duration-[var(--duration-fast)] hover:bg-[var(--btn-primary-hover)] active:translate-y-[0.5px]"
               type="button"
               title="选择新会话的工作方式"
               aria-label="选择新会话的工作方式"
@@ -309,7 +329,7 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
         </div>
 
         {liveInstances.length > 1 ? (
-          <div className="border-b border-line px-2 pt-1 pb-2" aria-label="运行中的会话">
+          <div className="border-b border-divider px-2 pt-1 pb-2" aria-label="运行中的会话">
             <button
               className="flex min-h-7 w-full cursor-pointer items-center gap-[7px] mb-[3px] rounded-md border-0 bg-transparent px-[9px] py-1 text-left text-[12px] font-medium text-dim select-none transition-[background-color,color] duration-[var(--duration-fast)] hover:bg-glass-hover hover:text-primary"
               type="button"
@@ -452,12 +472,12 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
           ) : null}
         </div>
 
-        <nav className="grid grid-cols-[repeat(4,1fr)] gap-[3px] border-t border-line px-2 pt-1.5 pb-2" aria-label="工作台导航">
+        <nav className="grid grid-cols-[repeat(4,1fr)] gap-1 border-t border-divider px-2 py-2" aria-label="工作台导航">
           {NAV_ITEMS.map(({ view, icon: IconComponent, label }) => {
             const active = snapshot.view === view;
             return (
               <button
-                className={`flex min-w-0 h-[34px] items-center justify-center gap-1.5 rounded-[6px] border border-transparent bg-transparent text-[12px] [font-weight:500] text-dim cursor-pointer transition-[background-color,color] duration-[var(--duration-fast)] hover:bg-glass-hover hover:text-primary [&>svg]:flex-none [&>svg]:opacity-90 [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap${active ? ' bg-accent-subtle text-accent-text' : ''}`}
+                className={`flex min-w-0 h-[34px] items-center justify-center gap-1.5 rounded-[8px] border border-transparent bg-transparent text-[12px] [font-weight:500] text-dim cursor-pointer transition-[background-color,color,border-color,box-shadow] duration-[var(--duration-fast)] hover:bg-glass-hover hover:text-primary [&>svg]:flex-none [&>svg]:opacity-90 [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap${active ? ' border-line! bg-panel! text-primary! [box-shadow:var(--shadow-inset),var(--shadow-sm)]' : ''}`}
                 type="button"
                 key={view}
                 aria-current={active ? 'page' : undefined}

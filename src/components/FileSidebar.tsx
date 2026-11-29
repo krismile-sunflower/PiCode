@@ -8,7 +8,9 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  Code2,
   ExternalLink,
+  Eye,
   FileText,
   Folder,
   Plus,
@@ -16,6 +18,8 @@ import {
   X,
 } from 'lucide-react';
 import { DiffView } from './DiffView';
+import hljs from './highlight';
+import { Markdown } from './Markdown';
 import { controller } from '../app/controller';
 import { canExecutePlan, formatPlanSteps, parsePlanSteps } from '../app/plan-state';
 
@@ -82,6 +86,48 @@ export function formatPreviewText(content: string, name: string, language: strin
   } catch {
     return content;
   }
+}
+
+function parseDelimitedRows(content: string, delimiter: ',' | '\t', maxRows = 300): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let inQuotes = false;
+  for (let i = 0; i < content.length; i += 1) {
+    const ch = content[i] || '';
+    const next = content[i + 1] || '';
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        cell += '"';
+        i += 1;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cell += ch;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === delimiter) {
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && next === '\n') i += 1;
+      row.push(cell);
+      if (row.some((value) => value.trim() !== '')) rows.push(row);
+      row = [];
+      cell = '';
+      if (rows.length >= maxRows) break;
+    } else {
+      cell += ch;
+    }
+  }
+  if (rows.length < maxRows && (cell.length > 0 || row.length > 0)) {
+    row.push(cell);
+    if (row.some((value) => value.trim() !== '')) rows.push(row);
+  }
+  return rows;
 }
 
 function fileBadge(item: FileItem): string {
@@ -223,6 +269,7 @@ export function FileSidebar({ rootPath, open, snapshot, planTabRequest = 0, onCl
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [preview, setPreview] = useState<FileContentResponse | null>(null);
+  const [previewMode, setPreviewMode] = useState<'rich' | 'source'>('rich');
   const [tab, setTab] = useState<WorkspaceTab>('files');
   const [expandedChangePaths, setExpandedChangePaths] = useState<Set<string>>(new Set());
   const [gitCommitMessage, setGitCommitMessage] = useState('');
@@ -347,6 +394,7 @@ export function FileSidebar({ rootPath, open, snapshot, planTabRequest = 0, onCl
     try {
       const content = await apiJson<FileContentResponse>(`/api/file/content?path=${encodeURIComponent(item.path)}`);
       setPreview(content);
+      setPreviewMode('rich');
     } catch (value) {
       setError(String(value));
     }
@@ -453,17 +501,46 @@ export function FileSidebar({ rootPath, open, snapshot, planTabRequest = 0, onCl
         );
       });
 
-  const previewLines = useMemo(() => {
-    if (preview?.kind !== 'text') return [];
-    return formatPreviewText(preview.content || '', preview.name, preview.language, preview.truncated).split(/\r\n?|\n/);
+  const previewText = useMemo(() => {
+    if (preview?.kind !== 'text') return '';
+    return formatPreviewText(preview.content || '', preview.name, preview.language, preview.truncated);
   }, [preview]);
+
+  const previewLineCount = useMemo(
+    () => (previewText ? previewText.split(/\r\n?|\n/).length : 0),
+    [previewText],
+  );
+
+  const highlightedPreview = useMemo(() => {
+    if (!previewText || previewText.length > 100_000) return null;
+    const lang = (preview?.language || '').trim().toLowerCase();
+    try {
+      if (lang && hljs.getLanguage(lang)) {
+        return hljs.highlight(previewText, { language: lang, ignoreIllegals: true }).value;
+      }
+      if (previewText.length > 40) return hljs.highlightAuto(previewText).value;
+    } catch {
+      // Fall back to plain unhighlighted text.
+    }
+    return null;
+  }, [preview?.language, previewText]);
+
+  const isMarkdownPreview = Boolean(preview?.kind === 'text' && /\.(md|markdown|mdx)$/i.test(preview.name));
+  const isHtmlPreview = Boolean(preview?.kind === 'text' && /\.(html|htm)$/i.test(preview.name));
+  const isCsvPreview = Boolean(preview?.kind === 'text' && /\.(csv|tsv)$/i.test(preview.name));
+  const canRichPreview = isMarkdownPreview || isHtmlPreview || isCsvPreview;
+  const csvRows = useMemo(() => {
+    if (!isCsvPreview || !preview) return [];
+    const delimiter = preview.name.toLowerCase().endsWith('.tsv') ? '\t' : ',';
+    return parseDelimitedRows(previewText, delimiter);
+  }, [isCsvPreview, preview, previewText]);
 
   return (
     <>
       <div className={`hidden max-narrow:fixed max-narrow:inset-0 max-narrow:z-[300] max-narrow:block max-narrow:bg-[rgba(3,5,9,0.5)] transition-opacity duration-[var(--duration-slow)]${open ? ' max-narrow:opacity-100' : ' max-narrow:opacity-0 max-narrow:pointer-events-none'}`} onClick={onClose} />
-      <aside className={`relative z-[120] flex h-full flex-col w-(--file-sidebar-width) min-w-(--file-sidebar-width) border-0 bg-sidebar opacity-100 [backdrop-filter:none] [transition:margin-right_var(--duration-slow)_var(--ease),transform_var(--duration-slow)_var(--ease),opacity_var(--duration-fast)] max-narrow:fixed! max-narrow:top-0 max-narrow:right-0 max-narrow:bottom-0 max-narrow:z-[310] max-narrow:m-0! max-narrow:w-[min(var(--file-sidebar-width),86vw)]! max-narrow:min-w-[min(var(--file-sidebar-width),86vw)]! max-narrow:shadow-lg${open ? ' max-narrow:translate-x-0' : ' -mr-[calc(var(--file-sidebar-width)_+_5px)] pointer-events-none max-narrow:mr-0! max-narrow:translate-x-[102%] max-narrow:pointer-events-auto'}`} aria-label="文件浏览器">
-        <div className="flex min-h-(--header-height) items-center gap-2 border-b border-line pl-2 pr-1.5">
-          <div className="flex min-w-0 flex-1 items-center gap-0.5" role="tablist" aria-label="工作区视图" aria-orientation="horizontal" onKeyDown={handleWorkspaceTabKeyDown}>
+      <aside className={`relative z-[120] flex h-full flex-col w-(--file-sidebar-width) min-w-(--file-sidebar-width) border-0 border-l border-l-divider bg-sidebar opacity-100 [backdrop-filter:none] [transition:margin-right_var(--duration-slow)_var(--ease),transform_var(--duration-slow)_var(--ease),opacity_var(--duration-fast)] max-narrow:fixed! max-narrow:top-0 max-narrow:right-0 max-narrow:bottom-0 max-narrow:z-[310] max-narrow:m-0! max-narrow:border-l-0 max-narrow:w-[min(var(--file-sidebar-width),86vw)]! max-narrow:min-w-[min(var(--file-sidebar-width),86vw)]! max-narrow:shadow-lg${open ? ' max-narrow:translate-x-0' : ' -mr-[calc(var(--file-sidebar-width)_+_5px)] pointer-events-none max-narrow:mr-0! max-narrow:translate-x-[102%] max-narrow:pointer-events-auto'}`} aria-label="文件浏览器">
+        <div className="flex min-h-(--header-height) items-center gap-1.5 border-b border-divider pl-2 pr-1.5">
+          <div className="flex min-w-0 flex-1 items-center gap-0.5 rounded-[8px] border border-divider bg-muted p-0.5" role="tablist" aria-label="工作区视图" aria-orientation="horizontal" onKeyDown={handleWorkspaceTabKeyDown}>
             {([
               ['plan', taskTabLabel, undefined],
               ['changes', '变更', snapshot.gitStatus?.changes.length || undefined],
@@ -474,14 +551,14 @@ export function FileSidebar({ rootPath, open, snapshot, planTabRequest = 0, onCl
                 key={id}
                 ref={registerWorkspaceTab(id)}
                 id={`file-sidebar-tab-${id}`}
-                className={`flex-none whitespace-nowrap rounded-[6px] border-0 bg-transparent px-1.5 py-[5px] text-[12px] font-medium cursor-pointer transition-[background-color,color] duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent${tab === id ? ' bg-muted text-primary' : ' text-dim hover:bg-glass-hover hover:text-secondary'}`}
+                className={`flex-1 whitespace-nowrap rounded-[6px] border border-transparent bg-transparent px-1.5 py-[4px] text-[12px] font-medium cursor-pointer transition-[background-color,color,border-color,box-shadow] duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent${tab === id ? ' border-line! bg-panel! text-primary! [box-shadow:var(--shadow-inset),var(--shadow-sm)]' : ' text-dim hover:text-secondary'}`}
                 type="button"
                 role="tab"
                 aria-controls={`file-sidebar-panel-${id}`}
                 aria-selected={tab === id}
                 tabIndex={tab === id ? 0 : -1}
                 onClick={() => setTab(id)}
-              >{label}{count ? <span className="ml-1 font-mono text-[11px] text-dim tabular-nums">{count}</span> : null}</button>
+              >{label}{count ? <span className={`ml-1 font-mono text-[12px] tabular-nums ${tab === id ? 'text-accent-text' : 'text-dim'}`}>{count}</span> : null}</button>
             ))}
           </div>
           <div className="flex flex-none items-center [&_.icon-btn]:h-6 [&_.icon-btn]:w-6">
@@ -496,7 +573,7 @@ export function FileSidebar({ rootPath, open, snapshot, planTabRequest = 0, onCl
           const pathLabel = tab === 'files' ? rootPath : tab === 'changes' ? snapshot.gitStatus?.branch || rootPath : tab === 'terminal' ? '本次会话命令输出' : planPanelPath(taskSurface);
           if (!pathLabel) return null;
           return (
-            <div className="mx-2.5 mt-2.5 mb-[5px] overflow-hidden rounded-[6px] border border-line bg-panel px-[9px] py-1.5 font-mono text-[12px] leading-[1.45] text-dim text-ellipsis whitespace-nowrap" title={pathLabel}>{pathLabel}</div>
+            <div className="mx-2.5 mt-2.5 mb-[5px] overflow-hidden rounded-[8px] border border-line bg-panel px-2.5 py-1.5 font-mono text-[12px] leading-[1.45] text-dim text-ellipsis whitespace-nowrap [box-shadow:var(--shadow-inset)]" title={pathLabel}>{pathLabel}</div>
           );
         })()}
         <div className="relative flex min-h-0 flex-1 overflow-hidden p-0">
@@ -512,14 +589,14 @@ export function FileSidebar({ rootPath, open, snapshot, planTabRequest = 0, onCl
                       <div className="grid gap-[5px]">{blockedPlanSteps.map((item) => <p key={item.id} className="m-0 grid gap-0.5 text-[12px] leading-[1.4] text-secondary"><strong className="text-primary font-medium">{item.title}</strong>{item.detail ? <small className="text-[12px] text-dim">{item.detail}</small> : null}</p>)}</div>
                     </div>
                   ) : null}
-                  <div className="mt-[11px] grid gap-2.5 rounded-lg border border-[color-mix(in_srgb,var(--accent)_26%,var(--border))] bg-panel p-2.5" aria-label="编辑计划">
+                  <div className="mt-[11px] grid gap-2.5 rounded-[10px] border border-[color-mix(in_srgb,var(--accent)_26%,var(--border))] bg-panel p-2.5 [box-shadow:var(--shadow-inset),var(--shadow-sm)]" aria-label="编辑计划">
                     <label className="grid gap-[5px] text-[12px] font-medium text-secondary">目标<textarea className="box-border w-full min-h-[58px] resize-y rounded-md border border-line bg-muted px-2 py-[7px] text-[12px] leading-[1.45] text-primary outline-0 focus:border-accent focus:shadow-[0_0_0_2px_var(--accent-subtle)] disabled:opacity-[0.62] disabled:cursor-not-allowed" value={planDraft.goal} disabled={!canEditPlan} onChange={(event) => setPlanDraft((current) => ({ ...current, goal: event.target.value }))} placeholder="这份计划要完成什么？" /></label>
                     <label className="grid gap-[5px] text-[12px] font-medium text-secondary">计划内容<textarea className="box-border w-full min-h-[220px] resize-y rounded-md border border-line bg-muted px-2 py-[7px] font-mono text-[12px] leading-[1.45] text-primary outline-0 focus:border-accent focus:shadow-[0_0_0_2px_var(--accent-subtle)] disabled:opacity-[0.62] disabled:cursor-not-allowed" value={planTextDraft} disabled={!canEditPlan} onChange={(event) => setPlanTextDraft(event.target.value)} placeholder={'1. 明确目标与范围\n   写明关键约束和验收条件。\n\n2. 制定实施方案'} aria-label="计划内容" /></label>
                     <div className="flex min-w-0 items-center justify-between gap-2.5 max-compact:flex-col max-compact:items-start"><span className="min-w-0 text-[12px] leading-[1.45] text-dim">{planSaving ? '正在保存计划…' : hasUnsavedPlanChanges ? '保存修改后才能开始执行。' : plan.steps.length ? '已保存，可确认开始执行。' : '添加至少一个编号步骤后再保存。'}</span><button className="flex-none min-h-[30px] rounded-[6px] border border-line-hover bg-transparent px-[9px] text-[12px] font-medium text-secondary cursor-pointer transition-[background-color,border-color,color,transform] duration-[var(--duration-fast)] enabled:hover:border-[color-mix(in_srgb,var(--accent)_50%,var(--border))] enabled:hover:bg-glass-hover enabled:hover:text-primary enabled:active:scale-[0.98] disabled:opacity-[0.42] disabled:cursor-not-allowed" type="button" disabled={!canEditPlan || planSaving || !hasUnsavedPlanChanges} onClick={() => void savePlan()}>保存计划</button></div>
                   </div>
                   <div className="mt-[9px] flex flex-wrap gap-1.5">
-                    <button type="button" className="min-h-[30px] rounded-[6px] border border-line-hover bg-transparent px-[9px] text-[12px] font-medium text-secondary cursor-pointer transition-[background-color,border-color,color,transform] duration-[var(--duration-fast)] enabled:hover:border-[color-mix(in_srgb,var(--accent)_50%,var(--border))] enabled:hover:bg-glass-hover enabled:hover:text-primary enabled:active:scale-[0.98] disabled:opacity-[0.42] disabled:cursor-not-allowed" disabled={snapshot.isStreaming || planSaving || hasUnsavedPlanChanges} onClick={() => void controller.revisePlan()}>继续规划</button>
-                    {plan.phase === 'review' ? <button type="button" className="min-h-[30px] rounded-[6px] border border-[color-mix(in_srgb,var(--accent)_60%,var(--border))] bg-accent-strong px-[9px] text-[12px] font-medium text-white cursor-pointer transition-[background-color,border-color,color,transform] duration-[var(--duration-fast)] enabled:hover:border-accent enabled:hover:bg-accent-hover enabled:hover:text-white enabled:active:scale-[0.98] disabled:opacity-[0.42] disabled:cursor-not-allowed" disabled={snapshot.isStreaming || planSaving || hasUnsavedPlanChanges || !canExecutePlan(plan)} onClick={() => void controller.executePlan()}>开始执行</button> : null}
+                    <button type="button" className="min-h-[30px] rounded-[7px] border border-line bg-panel px-2.5 text-[12px] font-medium text-secondary [box-shadow:var(--btn-shadow)] cursor-pointer transition-[background-color,border-color,color] duration-[var(--duration-fast)] enabled:hover:border-line-hover enabled:hover:bg-elevated enabled:hover:text-primary enabled:active:translate-y-[0.5px] disabled:opacity-[0.42] disabled:shadow-none disabled:cursor-not-allowed" disabled={snapshot.isStreaming || planSaving || hasUnsavedPlanChanges} onClick={() => void controller.revisePlan()}>继续规划</button>
+                    {plan.phase === 'review' ? <button type="button" className="min-h-[30px] rounded-[7px] border border-[var(--btn-primary-border)] bg-[var(--btn-primary-bg)] px-2.5 text-[12px] font-medium text-[var(--btn-primary-fg)] [box-shadow:var(--btn-primary-shadow)] cursor-pointer transition-[background-color,opacity] duration-[var(--duration-fast)] enabled:hover:bg-[var(--btn-primary-hover)] enabled:active:translate-y-[0.5px] disabled:opacity-[0.42] disabled:shadow-none disabled:cursor-not-allowed" disabled={snapshot.isStreaming || planSaving || hasUnsavedPlanChanges || !canExecutePlan(plan)} onClick={() => void controller.executePlan()}>开始执行</button> : null}
                   </div>
                 </section>
               ) : taskSurface === 'execution' ? (
@@ -575,19 +652,19 @@ export function FileSidebar({ rootPath, open, snapshot, planTabRequest = 0, onCl
           ) : tab === 'changes' ? (
             <div className="flex h-full w-full min-w-0 min-h-0 flex-1 flex-col overflow-hidden bg-sidebar" id="file-sidebar-panel-changes" role="tabpanel" aria-labelledby="file-sidebar-tab-changes">
               {snapshot.gitStatus?.isRepository ? (
-                <div className="grid w-full min-w-0 flex-none gap-[7px] border-b border-line bg-panel px-[9px] py-2">
+                <div className="mx-2.5 mt-1.5 mb-2 grid min-w-0 flex-none gap-2 rounded-[10px] border border-line bg-panel p-2.5 [box-shadow:var(--shadow-inset),var(--shadow-sm)]">
                   <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-[7px]">
                     <span className="min-w-0 overflow-hidden font-mono text-[12px] leading-[1.3] text-dim text-ellipsis whitespace-nowrap" title={snapshot.gitStatus.upstream || undefined}>{snapshot.gitStatus.upstream ? (<><ArrowUp size={11} className="inline-block align-[-2px]" /> {snapshot.gitStatus.ahead} · <ArrowDown size={11} className="inline-block align-[-2px]" /> {snapshot.gitStatus.behind}</>) : '无上游'}</span>
                     <div className="flex flex-none gap-[5px]">
-                      <button type="button" className="min-h-[26px] rounded-md border border-line-hover bg-elevated px-2 text-[12px] font-medium text-secondary whitespace-nowrap cursor-pointer enabled:hover:border-accent enabled:hover:text-primary disabled:opacity-[0.42] disabled:cursor-not-allowed" disabled={gitBusy || !snapshot.gitStatus.upstream} title={snapshot.gitStatus.upstream ? '仅快进拉取上游分支' : '需要先设置上游分支'} onClick={() => void runGitAction('pull', () => controller.pullGit())}>{gitAction === 'pull' ? '拉取中…' : '拉取'}</button>
-                      <button type="button" className="min-h-[26px] rounded-md border border-line-hover bg-elevated px-2 text-[12px] font-medium text-secondary whitespace-nowrap cursor-pointer enabled:hover:border-accent enabled:hover:text-primary disabled:opacity-[0.42] disabled:cursor-not-allowed" disabled={gitBusy} onClick={() => void runGitAction('push', () => controller.pushGit())}>{gitAction === 'push' ? '推送中…' : '推送'}</button>
+                      <button type="button" className="min-h-[26px] rounded-md border border-line bg-muted px-2 text-[12px] font-medium text-secondary whitespace-nowrap cursor-pointer transition-colors duration-[var(--duration-fast)] enabled:hover:border-line-hover enabled:hover:bg-elevated enabled:hover:text-primary disabled:opacity-[0.42] disabled:cursor-not-allowed" disabled={gitBusy || !snapshot.gitStatus.upstream} title={snapshot.gitStatus.upstream ? '仅快进拉取上游分支' : '需要先设置上游分支'} onClick={() => void runGitAction('pull', () => controller.pullGit())}>{gitAction === 'pull' ? '拉取中…' : '拉取'}</button>
+                      <button type="button" className="min-h-[26px] rounded-md border border-line bg-muted px-2 text-[12px] font-medium text-secondary whitespace-nowrap cursor-pointer transition-colors duration-[var(--duration-fast)] enabled:hover:border-line-hover enabled:hover:bg-elevated enabled:hover:text-primary disabled:opacity-[0.42] disabled:cursor-not-allowed" disabled={gitBusy} onClick={() => void runGitAction('push', () => controller.pushGit())}>{gitAction === 'push' ? '推送中…' : '推送'}</button>
                     </div>
                   </div>
-                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-[7px] border-t border-line pt-[7px]">
+                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-[7px] border-t border-divider pt-2">
                     <span className="overflow-hidden text-[12px] text-dim text-ellipsis whitespace-nowrap">{stagedGitChanges.length} 已暂存 · {unstagedGitChanges.length} 未暂存</span>
                     <div className="flex gap-1">
-                      <button type="button" className="min-h-6 rounded-[6px] border border-line bg-transparent px-1.5 text-[12px] text-secondary whitespace-nowrap cursor-pointer enabled:hover:border-accent enabled:hover:text-primary disabled:opacity-40 disabled:cursor-not-allowed" disabled={gitBusy || !unstagedGitChanges.length} onClick={() => void runGitAction('stage', () => controller.stageAllGit())}>全部暂存</button>
-                      <button type="button" className="min-h-6 rounded-[6px] border border-line bg-transparent px-1.5 text-[12px] text-secondary whitespace-nowrap cursor-pointer enabled:hover:border-accent enabled:hover:text-primary disabled:opacity-40 disabled:cursor-not-allowed" disabled={gitBusy || !stagedGitChanges.length} onClick={() => void runGitAction('unstage', () => controller.unstageAllGit())}>全部取消</button>
+                      <button type="button" className="min-h-6 rounded-[6px] border border-line bg-transparent px-1.5 text-[12px] text-secondary whitespace-nowrap cursor-pointer enabled:hover:border-line-hover enabled:hover:bg-glass-hover enabled:hover:text-primary disabled:opacity-40 disabled:cursor-not-allowed" disabled={gitBusy || !unstagedGitChanges.length} onClick={() => void runGitAction('stage', () => controller.stageAllGit())}>全部暂存</button>
+                      <button type="button" className="min-h-6 rounded-[6px] border border-line bg-transparent px-1.5 text-[12px] text-secondary whitespace-nowrap cursor-pointer enabled:hover:border-line-hover enabled:hover:bg-glass-hover enabled:hover:text-primary disabled:opacity-40 disabled:cursor-not-allowed" disabled={gitBusy || !stagedGitChanges.length} onClick={() => void runGitAction('unstage', () => controller.unstageAllGit())}>全部取消</button>
                     </div>
                   </div>
                   <form className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-[7px]" onSubmit={(event) => {
@@ -596,7 +673,7 @@ export function FileSidebar({ rootPath, open, snapshot, planTabRequest = 0, onCl
                     void runGitAction('commit', () => controller.commitGit(gitCommitMessage));
                   }}>
                     <input className="h-7 w-full min-w-0 rounded-md border border-line bg-muted px-2 text-[12px] text-primary outline-none focus:border-accent" value={gitCommitMessage} maxLength={500} disabled={gitBusy || !stagedGitChanges.length} onChange={(event) => setGitCommitMessage(event.target.value)} placeholder={stagedGitChanges.length ? '提交说明' : '请先暂存改动'} aria-label="Git 提交说明" />
-                    <button type="submit" className="min-h-[26px] rounded-md border border-[color-mix(in_srgb,var(--accent)_42%,var(--border))] bg-elevated px-2 text-[12px] font-medium text-accent-text whitespace-nowrap cursor-pointer enabled:hover:border-accent enabled:hover:text-primary disabled:opacity-[0.42] disabled:cursor-not-allowed" disabled={gitBusy || !stagedGitChanges.length || !gitCommitMessage.trim()}>{gitAction === 'commit' ? '提交中…' : '提交暂存'}</button>
+                    <button type="submit" className="min-h-[28px] rounded-[7px] border border-[var(--btn-primary-border)] bg-[var(--btn-primary-bg)] px-2.5 text-[12px] font-medium text-[var(--btn-primary-fg)] [box-shadow:var(--btn-primary-shadow)] whitespace-nowrap cursor-pointer transition-[background-color,opacity] duration-[var(--duration-fast)] enabled:hover:bg-[var(--btn-primary-hover)] enabled:active:translate-y-[0.5px] disabled:opacity-[0.38] disabled:shadow-none disabled:cursor-not-allowed" disabled={gitBusy || !stagedGitChanges.length || !gitCommitMessage.trim()}>{gitAction === 'commit' ? '提交中…' : '提交暂存'}</button>
                   </form>
                 </div>
               ) : null}
@@ -613,17 +690,17 @@ export function FileSidebar({ rootPath, open, snapshot, planTabRequest = 0, onCl
               {snapshot.selectedGitPath ? <div className="flex min-h-0 flex-1 flex-col border-t border-line bg-canvas"><div className="flex min-w-0 items-center justify-between gap-2 border-b border-line px-2.5 py-2 font-mono text-[12px] leading-[1.3] text-dim"><span className="overflow-hidden text-ellipsis whitespace-nowrap">{snapshot.gitDiffLoading ? '正在加载 diff…' : snapshot.gitDiff?.path}</span><small className="flex-none [font:inherit]">{snapshot.selectedGitArea === 'staged' ? '暂存区' : '工作区'}</small></div>{!snapshot.gitDiffLoading && snapshot.gitDiff ? (snapshot.gitDiff.diff ? <DiffView diff={snapshot.gitDiff.diff} className="max-h-[320px] overflow-auto" /> : <pre className="m-0 flex-1 overflow-auto p-2.5 font-mono text-[12px] leading-[1.55] text-secondary whitespace-pre-wrap">新建的未跟踪文件或二进制文件没有可展示的文本 diff。</pre>) : null}</div> : null}
             </div>
           ) : tab === 'terminal' ? (
-            <div className="h-full min-h-0 overflow-auto bg-sidebar p-2" id="file-sidebar-panel-terminal" role="tabpanel" aria-labelledby="file-sidebar-tab-terminal">
+            <div className="h-full min-h-0 overflow-auto bg-sidebar p-2.5" id="file-sidebar-panel-terminal" role="tabpanel" aria-labelledby="file-sidebar-tab-terminal">
               {terminalTools.length ? terminalTools.map((tool) => (
-                <section className={`mb-2 overflow-hidden rounded-[var(--radius-sm)] border border-line bg-panel${tool.isError ? ' border-[color-mix(in_srgb,var(--error)_36%,var(--border))]' : ''}`} key={tool.toolCallId}>
-                  <div className="flex items-center justify-between gap-2 border-b border-line px-2 py-[7px] text-[12px] font-medium text-dim"><span className="overflow-hidden text-secondary text-ellipsis whitespace-nowrap">{tool.toolName}</span><span>{tool.status === 'streaming' ? '执行中' : tool.isError ? '失败' : '完成'}</span></div>
-                  <code className="block overflow-hidden p-2 font-mono text-[12px] leading-[1.4] text-accent-text text-ellipsis whitespace-nowrap">$ {terminalCommand(tool)}</code>
-                  <pre className="max-h-[180px] m-0 overflow-auto px-2 pb-2 font-mono text-[12px] leading-[1.5] text-secondary whitespace-pre-wrap">{tool.output || '命令未返回文本输出。'}</pre>
+                <section className={`mb-2.5 overflow-hidden rounded-[10px] border border-line bg-panel [box-shadow:var(--shadow-inset),var(--shadow-sm)]${tool.isError ? ' border-[color-mix(in_srgb,var(--error)_36%,var(--border))]' : ''}`} key={tool.toolCallId}>
+                  <div className="flex items-center justify-between gap-2 border-b border-divider bg-[var(--code-chrome-bg)] px-2.5 py-[7px] text-[12px] font-medium text-dim"><span className="overflow-hidden font-mono text-primary text-ellipsis whitespace-nowrap">{tool.toolName}</span><span className={tool.status === 'streaming' ? 'text-accent-text' : tool.isError ? 'text-error' : 'text-success'}>{tool.status === 'streaming' ? '执行中' : tool.isError ? '失败' : '完成'}</span></div>
+                  <code className="block overflow-hidden border-b border-divider bg-[var(--code-bg)] px-2.5 py-2 font-mono text-[12px] leading-[1.4] text-tool-accent-text text-ellipsis whitespace-nowrap">$ {terminalCommand(tool)}</code>
+                  <pre className="max-h-[180px] m-0 overflow-auto bg-[var(--code-bg)] px-2.5 py-2 font-mono text-[12px] leading-[1.5] text-secondary whitespace-pre-wrap">{tool.output || '命令未返回文本输出。'}</pre>
                 </section>
               )) : <div className="px-3.5 py-7 text-center text-[12px] leading-[1.6] text-dim">本次会话还没有命令执行记录。运行命令后的输出会显示在这里。</div>}
             </div>
           ) : (
-            <div id="file-sidebar-panel-files" role="tabpanel" aria-labelledby="file-sidebar-tab-files">
+            <div className="flex h-full w-full min-w-0 min-h-0 flex-1 flex-col overflow-hidden" id="file-sidebar-panel-files" role="tabpanel" aria-labelledby="file-sidebar-tab-files">
               {preview ? (
                 <div className="flex w-full min-w-0 min-h-0 flex-1 overflow-hidden bg-sidebar">
               <div className="flex w-full min-w-0 min-h-0 flex-col">
@@ -632,14 +709,77 @@ export function FileSidebar({ rootPath, open, snapshot, planTabRequest = 0, onCl
                     <ChevronLeft size={14} />
                   </button>
                   <div className="flex min-w-0 flex-col leading-[1.25]"><strong className="overflow-hidden text-[12px] text-primary text-ellipsis whitespace-nowrap">{preview.name}</strong><span className="mt-[3px] overflow-hidden font-mono text-[12px] leading-[1.35] text-dim text-ellipsis whitespace-nowrap">{preview.language} · {formatSize(preview.size)}</span></div>
-                  <div className="flex items-center gap-[3px]">
+                  <div className="flex items-center gap-1">
+                    {canRichPreview ? (
+                      <div className="inline-flex items-center rounded-[6px] border border-divider bg-muted p-0.5" role="group" aria-label="预览模式">
+                        <button className={`inline-flex h-[23px] items-center gap-1 rounded-[5px] border border-transparent px-1.5 text-[12px] font-medium cursor-pointer ${previewMode === 'rich' ? 'border-line! bg-panel! text-primary!' : 'text-dim hover:text-secondary'}`} type="button" onClick={() => setPreviewMode('rich')}><Eye size={11} /><span>预览</span></button>
+                        <button className={`inline-flex h-[23px] items-center gap-1 rounded-[5px] border border-transparent px-1.5 text-[12px] font-medium cursor-pointer ${previewMode === 'source' ? 'border-line! bg-panel! text-primary!' : 'text-dim hover:text-secondary'}`} type="button" onClick={() => setPreviewMode('source')}><Code2 size={11} /><span>源码</span></button>
+                      </div>
+                    ) : null}
                     <button className="inline-flex h-[27px] items-center justify-center rounded-[6px] border border-line px-[7px] text-[12px] font-medium text-secondary cursor-pointer enabled:hover:border-line-hover enabled:hover:bg-glass-hover enabled:hover:text-primary disabled:opacity-[0.38] disabled:cursor-not-allowed" type="button" onClick={() => insert({ name: preview.name, path: preview.path, isDirectory: false })}>添加到消息</button>
                     <button className="inline-flex h-[27px] items-center justify-center rounded-[6px] border border-line px-[7px] text-[12px] font-medium text-secondary cursor-pointer enabled:hover:border-line-hover enabled:hover:bg-glass-hover enabled:hover:text-primary disabled:opacity-[0.38] disabled:cursor-not-allowed" type="button" onClick={() => void postJson('/api/open-editor', { filePath: preview.path })}>在编辑器中打开</button>
                   </div>
                 </div>
                 <div className="min-w-0 min-h-0 flex-1 overflow-auto bg-canvas">
                   {preview.kind === 'image' && preview.content ? <div className="grid min-h-full place-items-center p-[18px]"><img className="block max-w-full max-h-[calc(100vh_-_180px)] rounded-[8px] border border-line object-contain shadow-md [background:repeating-conic-gradient(var(--bg-muted)_0_25%,var(--bg-panel)_0_50%)_50%/14px_14px]" src={`data:${preview.mimeType};base64,${preview.content}`} alt={preview.name} /></div> : null}
-                  {preview.kind === 'text' ? <code className="block w-max min-w-full pt-[7px] pb-[18px] font-mono text-[12px] leading-[1.62]">{previewLines.map((line, index) => <span className="group grid min-h-[17px] grid-cols-[42px_minmax(max-content,1fr)] hover:" key={index}><span className="sticky left-0 select-none border-r border-line bg-canvas pr-[9px] text-right text-ghost">{index + 1}</span><span className="min-w-max whitespace-pre px-3 pl-2.5 text-secondary">{line || ' '}</span></span>)}</code> : null}
+                  {preview.kind === 'text' && canRichPreview && previewMode === 'rich' ? (
+                    isMarkdownPreview ? (
+                      <div className="message px-4 py-3.5" data-role="assistant">
+                        <div className="message-content text-[13px] leading-[1.7] text-primary">
+                          <Markdown>{previewText}</Markdown>
+                        </div>
+                      </div>
+                    ) : isHtmlPreview ? (
+                      <iframe
+                        title={preview.name}
+                        sandbox="allow-scripts"
+                        srcDoc={previewText}
+                        className="block h-full min-h-[420px] w-full border-0 bg-white"
+                      />
+                    ) : (
+                      <div className="p-2.5">
+                        <div className="mb-2 flex items-center justify-between text-[12px] text-dim">
+                          <span>表格预览</span>
+                          <span className="font-mono tabular-nums">{Math.max(0, csvRows.length - 1)} 行 · {csvRows[0]?.length || 0} 列</span>
+                        </div>
+                        {csvRows.length ? (
+                          <div className="overflow-auto rounded-[10px] border border-line bg-panel">
+                            <table className="w-full border-collapse text-[12px] tabular-nums">
+                              <thead>
+                                <tr>
+                                  {csvRows[0]!.map((header, colIndex) => (
+                                    <th className="sticky top-0 border-b border-line bg-muted px-2.5 py-2 text-left font-medium text-primary whitespace-nowrap" key={colIndex}>{header || `列 ${colIndex + 1}`}</th>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {csvRows.slice(1).map((cells, rowIndex) => (
+                                  <tr className="border-b border-divider last:border-b-0 hover:bg-glass-hover" key={rowIndex}>
+                                    {cells.map((value, colIndex) => (
+                                      <td className="px-2.5 py-1.5 text-secondary whitespace-nowrap" key={colIndex}>{value}</td>
+                                    ))}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        ) : <div className="py-8 text-center text-[12px] text-dim">没有可解析的表格数据。</div>}
+                      </div>
+                    )
+                  ) : preview.kind === 'text' ? (
+                    <div className="grid w-max min-w-full grid-cols-[44px_minmax(max-content,1fr)] bg-[var(--code-bg)] font-mono text-[12px] leading-[1.62]">
+                      <div className="sticky left-0 z-[1] flex flex-col select-none border-r border-divider bg-[var(--code-bg)] pt-[7px] pb-[18px] pr-2.5 text-right text-ghost tabular-nums" aria-hidden="true">
+                        {Array.from({ length: previewLineCount }, (_, index) => <span key={index}>{index + 1}</span>)}
+                      </div>
+                      <pre className="m-0 pt-[7px] pb-[18px] pl-3 pr-4 text-[var(--code-fg)] [font:inherit] [tab-size:2]">
+                        {highlightedPreview === null ? (
+                          <code className="[font:inherit]">{previewText}</code>
+                        ) : (
+                          <code className="hljs [font:inherit]" dangerouslySetInnerHTML={{ __html: highlightedPreview }} />
+                        )}
+                      </pre>
+                    </div>
+                  ) : null}
                   {preview.kind === 'unsupported' ? <div className="flex min-h-[260px] flex-col items-center justify-center px-[18px] py-7 text-center text-dim"><strong className="text-[12px] text-secondary">{preview.reason || '此文件无法预览。'}</strong></div> : null}
                   {preview.truncated ? <div className="sticky top-0 z-[2] border-b border-b-[color-mix(in_srgb,var(--warning)_25%,var(--border))] bg-[color-mix(in_srgb,var(--warning)_8%,var(--bg-panel))] px-[9px] py-1.5 text-[12px] text-warning">文件较大，仅显示前 1 MiB。</div> : null}
                 </div>

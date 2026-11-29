@@ -79,12 +79,14 @@
   --color-dim: var(--text-dim);
   --color-ghost: var(--text-ghost);
   --color-accent: var(--accent);
+  --color-accent-secondary: var(--accent-secondary);
   --color-accent-hover: var(--accent-hover);
   --color-accent-strong: var(--accent-strong);
   --color-accent-text: var(--accent-text);
   --color-accent-subtle: var(--accent-subtle);
   --color-accent-glow: var(--accent-glow);
   --color-user-bubble: var(--user-bubble);
+  --color-user-bubble-border: var(--user-bubble-border);
   --color-user-bubble-text: var(--user-bubble-text);
   --color-tool-accent: var(--tool-accent);
   --color-tool-accent-text: var(--tool-accent-text);
@@ -138,7 +140,8 @@
 /* Animation keyframes referenced by `animate-[...]` utilities in markup.
    Motion is restricted to a short opacity + 2px settle, plus one running-state
    pulse. Anything larger reads as decoration. */
-@keyframes paletteEnter { from { opacity: 0; transform: translate(-50%, -2px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes paletteEnter { from { opacity: 0; transform: translateY(-4px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes dialogBackdropEnter { from { opacity: 0; } to { opacity: 1; } }
 @keyframes toastEnter { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
 @keyframes workbenchPulse { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
 @keyframes workbenchShimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }

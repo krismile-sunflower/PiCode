@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { applyTheme, getCurrentTheme } from '../lib/theme';
+import { isPermissionRequest } from '../lib/extension-ui';
 import type { FileAttachment, ImageAttachment } from '../lib/types';
 import { controller } from './controller';
 import { useAppSnapshot } from './store';
@@ -242,9 +243,13 @@ export function App() {
       if (event.key === 'Escape') {
         if (shortcutsOpen) setShortcutsOpen(false);
         else if (commandsOpen) setCommandsOpen(false);
+        else if (snapshot.view !== 'chat') controller.returnToChat();
         else if (snapshot.extensionUiRequest) {
-          controller.respondToExtension(snapshot.extensionUiRequest, { cancelled: true });
-        } else if (snapshot.view !== 'chat') controller.returnToChat();
+          controller.respondToExtension(
+            snapshot.extensionUiRequest,
+            isPermissionRequest(snapshot.extensionUiRequest) ? { value: '拒绝' } : { cancelled: true },
+          );
+        }
         else if (fileOpen && window.innerWidth <= 960) setFileOpen(false);
         else if (snapshot.isStreaming) controller.abort();
         else if (sidebarOpen && isMobile()) setSidebarOpen(false);

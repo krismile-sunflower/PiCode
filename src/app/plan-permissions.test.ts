@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 // Vite resolves this alias to the desktop extension; TypeScript only sees the
 // small browser-safe declaration in vite-env.d.ts.
-import { allowanceScope, applyPlanExecutionMarkers, bashScope, builtinPlanToolNames, gitConfigIsHostile, isPlanToolAllowed, isSafePlanBash, parsePlanResponse, planMarkers, PLAN_PROGRESS_TOOL, applyPlanProgress, sessionIdOf } from '@picode-plan-permissions';
+import { allowanceScope, applyPlanExecutionMarkers, bashScope, builtinPlanToolNames, canAllowForSession, gitConfigIsHostile, hasShellComposition, isHighRiskToolCall, isPlanToolAllowed, isSafePlanBash, parsePlanResponse, planMarkers, PLAN_PROGRESS_TOOL, applyPlanProgress, sessionIdOf } from '@picode-plan-permissions';
 
 describe('plan-mode permissions', () => {
   it('allows a narrow, cross-platform read-only Bash set', () => {
@@ -119,6 +119,19 @@ describe('permission allowance scoping', () => {
   it('reads the session id from the session entry', () => {
     expect(sessionIdOf([{ type: 'session', id: 'abc' }, { type: 'message' }])).toBe('abc');
     expect(sessionIdOf([{ type: 'message' }])).toBe('');
+  });
+
+  it('refuses session-wide allowances for chained, destructive, or sensitive-file operations', () => {
+    expect(hasShellComposition('git status && rm -rf /')).toBe(true);
+    expect(hasShellComposition('git status --short')).toBe(false);
+    expect(canAllowForSession('bash', { command: 'pnpm test' })).toBe(true);
+    expect(canAllowForSession('bash', { command: 'git status && rm -rf build' })).toBe(false);
+    expect(canAllowForSession('bash', { command: 'rm -rf dist' })).toBe(false);
+    expect(canAllowForSession('bash', { command: 'git push --force origin main' })).toBe(false);
+    expect(isHighRiskToolCall('write', { path: '.env' })).toBe(true);
+    expect(isHighRiskToolCall('write', { path: '.env.example' })).toBe(false);
+    expect(canAllowForSession('write', { path: '.git/config' })).toBe(false);
+    expect(canAllowForSession('write', { path: 'src/app/App.tsx' })).toBe(true);
   });
 });
 

@@ -61,16 +61,17 @@ export function ShortcutsHelp({ open, onClose }: { open: boolean; onClose(): voi
   useEffect(() => {
     if (!open) return;
     restoreFocus.current = document.activeElement as HTMLElement | null;
-    closeRef.current?.focus();
+    closeRef.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
+        event.stopPropagation();
         onClose();
       }
     };
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
     return () => {
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, true);
       restoreFocus.current?.focus?.();
     };
   }, [open, onClose]);
@@ -79,12 +80,12 @@ export function ShortcutsHelp({ open, onClose }: { open: boolean; onClose(): voi
 
   return (
     <div
-      className="fixed inset-0 z-[640] flex items-center justify-center bg-[rgba(4,6,10,0.5)] p-6 backdrop-blur-[3px]"
+      className="fixed inset-0 z-[640] flex items-center justify-center bg-[rgba(4,6,10,0.5)] p-6 backdrop-blur-[3px] animate-[dialogBackdropEnter_var(--duration-fast)_var(--ease)]"
       role="presentation"
       onClick={onClose}
     >
       <div
-        className="max-h-[78vh] w-[min(720px,100%)] overflow-auto rounded-lg border border-line-hover bg-panel px-[22px] pb-[22px] pt-5 shadow-lg"
+        className="max-h-[78vh] w-[min(720px,100%)] overflow-auto rounded-lg border border-line-hover bg-panel px-[22px] pb-[22px] pt-5 shadow-lg animate-[paletteEnter_var(--duration-fast)_var(--ease)] will-change-[opacity,transform]"
         role="dialog"
         aria-modal="true"
         aria-label="键盘快捷键"

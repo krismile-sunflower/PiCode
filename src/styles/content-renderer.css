@@ -4,7 +4,7 @@
    markup; `data-role` on the message root marks assistant vs user context. */
 
 /* Markdown typography inside assistant messages. */
-.message[data-role="assistant"] .message-content p { margin: 0 0 8px; }
+.message[data-role="assistant"] .message-content p { margin: 0 0 10px; }
 .message[data-role="assistant"] .message-content p:last-child { margin-bottom: 0; }
 .message[data-role="assistant"] .message-content strong { font-weight: 500; }
 .message[data-role="assistant"] .message-content em { @apply text-secondary italic; }
@@ -22,7 +22,6 @@
 .message[data-role="assistant"] .message-content h3 {
   margin: 18px 0 7px;
   @apply text-primary;
-  letter-spacing: -.02em;
 }
 .message[data-role="assistant"] .message-content h1 { font-size: 18px; font-weight: 500; }
 .message[data-role="assistant"] .message-content h2 { font-size: 15px; font-weight: 500; }
@@ -118,11 +117,11 @@
 
 /* Inline code outside of fenced blocks. */
 .message-content :not(pre) > code {
-  padding: 2px 5px;
-  border: 1px solid var(--border);
+  padding: 1px 5px;
+  border: 1px solid var(--divider);
   border-radius: 6px;
-  background: var(--bg-glass-strong);
-  @apply text-accent-text;
+  background: var(--bg-muted);
+  @apply text-primary;
   font: .9em/1.4 var(--app-font-mono);
 }
 

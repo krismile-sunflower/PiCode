@@ -5,14 +5,13 @@ export const themes: Record<ThemeId, { name: string; dark: boolean; colors: stri
   dark: {
     name: '深色',
     dark: true,
-    // Swatches mirror the actual :root tokens in workbench.css so the
-    // settings preview matches what the theme really looks like.
-    colors: ['#0c0e12', '#161a22', '#8793f8', '#43d39e'],
+    // Swatches mirror the Obsidian Studio / Porcelain Studio tokens in tokens.css.
+    colors: ['#0e1017', '#090a0f', '#6366f1', '#38bdf8'],
   },
   light: {
     name: '浅色',
     dark: false,
-    colors: ['#f4f4f1', '#ffffff', '#5968d7', '#43d39e'],
+    colors: ['#fafbfe', '#f1f3f8', '#4f46e5', '#0284c7'],
   },
 };
 
@@ -54,7 +53,7 @@ export function applyTheme(theme: ThemeId, persist = true): ThemeId {
   document.documentElement.style.colorScheme = theme;
   document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute(
     'content',
-    theme === 'light' ? '#f4f4f1' : '#0c0e12',
+    theme === 'light' ? '#f1f3f8' : '#090a0f',
   );
   if (persist) localStorage.setItem('tau-theme', theme);
   syncNativeTheme(theme);
