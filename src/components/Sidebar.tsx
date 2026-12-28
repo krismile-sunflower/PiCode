@@ -4,6 +4,7 @@ import type { AppSnapshot, PiInstance, PiSession, SessionProject, WorkspaceView 
 import { basename, formatRelativeTime } from '../lib/utils';
 import { controller } from '../app/controller';
 import {
+  Activity,
   Archive,
   ChevronDown,
   ChevronLeft,
@@ -42,7 +43,8 @@ interface ContextMenuState {
 }
 
 const NAV_ITEMS: Array<{ view: WorkspaceView; icon: LucideIcon; label: string }> = [
-  { view: 'projects', icon: LayoutGrid, label: '项目' },
+  { view: 'command-center', icon: Activity, label: '指挥台' },
+  { view: 'projects', icon: LayoutGrid, label: '工作区' },
   { view: 'changes', icon: FileText, label: '变更' },
   { view: 'customization', icon: Download, label: '定制' },
   { view: 'settings', icon: Settings, label: '设置' },
@@ -259,6 +261,14 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
     ? 'PiCode 专属目录'
     : snapshot.workspace.path || '点击选择项目';
 
+  const pendingCount =
+    (snapshot.extensionUiRequest ? 1 : 0) + (snapshot.plan?.phase === 'review' ? 1 : 0);
+  const isGitRepo =
+    !snapshot.workspace?.noFolder && (!snapshot.gitStatus || snapshot.gitStatus.isRepository);
+  const visibleNavItems = NAV_ITEMS.filter(
+    (item) => item.view !== 'changes' || isGitRepo,
+  );
+
   return (
     <>
       <aside className={`relative z-[120] flex h-full w-(--sidebar-width) min-w-(--sidebar-width) flex-col overflow-hidden border-0 border-r border-r-divider bg-sidebar [transition:margin-left_var(--duration-slow)_var(--ease),transform_var(--duration-slow)_var(--ease)] max-compact:fixed! max-compact:top-0 max-compact:bottom-0 max-compact:left-0 max-compact:z-[310] max-compact:w-[min(var(--sidebar-width),88vw)]! max-compact:min-w-[min(var(--sidebar-width),88vw)]! max-compact:max-w-none! max-compact:shadow-lg max-compact:m-0!${open ? ' max-compact:translate-x-0' : ' -ml-[calc(var(--sidebar-width)_+_5px)] max-compact:ml-0! max-compact:translate-x-[-102%]'}`} id="sidebar" aria-label="会话导航">
@@ -313,12 +323,14 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
               <div className="absolute right-0 top-full z-[130] mt-1.5 flex w-[300px] flex-col gap-0.5 rounded-[var(--radius-md)] border border-line-hover bg-elevated p-[5px] shadow-md" onClick={(event) => event.stopPropagation()}>
                 <button className="group flex w-full items-start gap-[9px] rounded-lg border border-transparent bg-transparent px-[9px] py-2 text-left text-primary cursor-pointer transition-[background-color,border-color] duration-[var(--duration-fast)] hover:border-line hover:bg-glass-hover" type="button" onClick={() => { setModeMenuOpen(false); void controller.newSession(); }}>
                   <span className="mt-px grid h-[26px] w-[26px] flex-none place-items-center rounded-[6px] text-secondary transition-colors group-hover:bg-accent-subtle group-hover:text-accent-text"><PenLine size={12} /></span>
-                  <span className="flex min-w-0 flex-col gap-px text-left"><strong className="text-[13px] font-medium leading-[1.35] text-primary">直接改工作区</strong><small className="text-[12px] leading-[1.45] text-dim">Pi 直接修改当前项目文件</small></span>
+                  <span className="flex min-w-0 flex-col gap-px text-left"><strong className="text-[13px] font-medium leading-[1.35] text-primary">直接改工作区</strong><small className="text-[12px] leading-[1.45] text-dim">Pi 直接修改当前工作区文件</small></span>
                 </button>
-                <button className="group flex w-full items-start gap-[9px] rounded-lg border border-transparent bg-transparent px-[9px] py-2 text-left text-primary cursor-pointer transition-[background-color,border-color] duration-[var(--duration-fast)] hover:border-line hover:bg-glass-hover" type="button" onClick={() => { setModeMenuOpen(false); void startIsolated(); }}>
-                  <span className="mt-px grid h-[26px] w-[26px] flex-none place-items-center rounded-[6px] text-secondary transition-colors group-hover:bg-accent-subtle group-hover:text-accent-text"><GitBranch size={12} /></span>
-                  <span className="flex min-w-0 flex-col gap-px text-left"><strong className="text-[13px] font-medium leading-[1.35] text-primary">独立副本（worktree）</strong><small className="text-[12px] leading-[1.45] text-dim">改动留在隔离检出中，可并行、审阅后再合并</small></span>
-                </button>
+                {isGitRepo ? (
+                  <button className="group flex w-full items-start gap-[9px] rounded-lg border border-transparent bg-transparent px-[9px] py-2 text-left text-primary cursor-pointer transition-[background-color,border-color] duration-[var(--duration-fast)] hover:border-line hover:bg-glass-hover" type="button" onClick={() => { setModeMenuOpen(false); void startIsolated(); }}>
+                    <span className="mt-px grid h-[26px] w-[26px] flex-none place-items-center rounded-[6px] text-secondary transition-colors group-hover:bg-accent-subtle group-hover:text-accent-text"><GitBranch size={12} /></span>
+                    <span className="flex min-w-0 flex-col gap-px text-left"><strong className="text-[13px] font-medium leading-[1.35] text-primary">独立副本（worktree）</strong><small className="text-[12px] leading-[1.45] text-dim">改动留在隔离检出中，可并行、审阅后再合并</small></span>
+                  </button>
+                ) : null}
                 <button className="group flex w-full items-start gap-[9px] rounded-lg border border-transparent bg-transparent px-[9px] py-2 text-left text-primary cursor-pointer transition-[background-color,border-color] duration-[var(--duration-fast)] hover:border-line hover:bg-glass-hover" type="button" onClick={() => { setModeMenuOpen(false); void controller.newResearchSession(); }}>
                   <span className="mt-px grid h-[26px] w-[26px] flex-none place-items-center rounded-[6px] text-secondary transition-colors group-hover:bg-accent-subtle group-hover:text-accent-text"><Eye size={12} /></span>
                   <span className="flex min-w-0 flex-col gap-px text-left"><strong className="text-[13px] font-medium leading-[1.35] text-primary">只读调研</strong><small className="text-[12px] leading-[1.45] text-dim">以计划模式开始，只读不改</small></span>
@@ -327,6 +339,49 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
             ) : null}
           </div>
         </div>
+
+        <nav className="flex flex-col gap-0.5 border-b border-divider px-2 pb-2" aria-label="工作台导航">
+          {visibleNavItems.map(({ view, icon: IconComponent, label }) => {
+            const active = snapshot.view === view;
+            const badgeCount =
+              view === 'command-center'
+                ? pendingCount
+                : view === 'changes'
+                  ? snapshot.gitStatus?.changes.length || 0
+                  : 0;
+            return (
+              <button
+                className={`group flex min-h-8 w-full items-center gap-2.5 rounded-[8px] border border-transparent px-2.5 py-1.5 text-left text-[13px] font-medium transition-[background-color,color,border-color] duration-[var(--duration-fast)] cursor-pointer active:scale-[0.99]${
+                  active
+                    ? ' border-line! bg-panel! text-primary! [box-shadow:var(--shadow-inset),var(--shadow-sm)]'
+                    : ' bg-transparent text-secondary hover:bg-glass-hover hover:text-primary'
+                }`}
+                type="button"
+                key={view}
+                aria-current={active ? 'page' : undefined}
+                title={active ? '返回聊天' : label}
+                onClick={() => (active ? controller.returnToChat() : controller.setView(view))}
+              >
+                <IconComponent
+                  size={15}
+                  className={active ? 'flex-none text-accent-text' : 'flex-none text-dim group-hover:text-primary'}
+                />
+                <span className="min-w-0 flex-1 truncate">{label}</span>
+                {badgeCount > 0 ? (
+                  <span
+                    className={`rounded-full px-1.5 py-px font-mono text-[11px] font-medium tabular-nums ${
+                      view === 'command-center'
+                        ? 'bg-accent-subtle text-accent-text'
+                        : 'bg-muted text-dim'
+                    }`}
+                  >
+                    {badgeCount}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
 
         {liveInstances.length > 1 ? (
           <div className="border-b border-divider px-2 pt-1 pb-2" aria-label="运行中的会话">
@@ -471,26 +526,6 @@ export function Sidebar({ snapshot, open, onToggle, onClose }: SidebarProps) {
             </div>
           ) : null}
         </div>
-
-        <nav className="grid grid-cols-[repeat(4,1fr)] gap-1 border-t border-divider px-2 py-2" aria-label="工作台导航">
-          {NAV_ITEMS.map(({ view, icon: IconComponent, label }) => {
-            const active = snapshot.view === view;
-            return (
-              <button
-                className={`flex min-w-0 h-[34px] items-center justify-center gap-1.5 rounded-[8px] border border-transparent bg-transparent text-[12px] [font-weight:500] text-dim cursor-pointer transition-[background-color,color,border-color,box-shadow] duration-[var(--duration-fast)] hover:bg-glass-hover hover:text-primary [&>svg]:flex-none [&>svg]:opacity-90 [&>span]:min-w-0 [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap${active ? ' border-line! bg-panel! text-primary! [box-shadow:var(--shadow-inset),var(--shadow-sm)]' : ''}`}
-                type="button"
-                key={view}
-                aria-current={active ? 'page' : undefined}
-                // Re-clicking the active destination goes back to the conversation —
-                // the app mark used to be the only way home.
-                title={active ? '返回聊天' : label}
-                onClick={() => (active ? controller.returnToChat() : controller.setView(view))}
-              >
-                <IconComponent size={15} /><span>{label}</span>
-              </button>
-            );
-          })}
-        </nav>
       </aside>
       <div className={`hidden max-compact:fixed max-compact:inset-0 max-compact:z-[300] max-compact:block max-compact:bg-[rgba(3,5,9,0.5)] transition-opacity duration-[var(--duration-slow)]${open ? ' max-compact:opacity-100' : ' max-compact:opacity-0 max-compact:pointer-events-none'}`} onClick={onClose} />
 

@@ -32,7 +32,7 @@
 }
 .pane-content > .pane-header { @apply mb-0; }
 .pane-header-copy { @apply min-w-0; }
-.pane-header h2 { @apply m-0 text-[26px] leading-[1.25] text-primary [font-weight:500] max-compact:text-[23px]; }
+.pane-header h2 { @apply m-0 text-[26px] leading-[1.22] text-primary [font-weight:600] tracking-[-0.02em] max-compact:text-[22px]; }
 .pane-header-subtitle { @apply mt-2 text-[14px] leading-[1.55] text-dim; }
 .pane-header-actions { @apply flex flex-none flex-wrap items-center gap-2 max-compact:w-full; }
 .pane-close {
@@ -58,7 +58,7 @@
   @apply max-narrow:flex-none max-narrow:rounded-full max-narrow:border max-narrow:border-line max-narrow:px-[13px] max-narrow:py-1.5;
 }.pane-nav-count { @apply flex-none text-[12px] text-ghost tabular-nums; }
 .pane-content { @apply flex min-w-0 flex-col gap-3.5; }
-.pane-section { @apply rounded-[12px] border border-line bg-panel px-4 pb-4 pt-[15px] max-compact:px-[13px] max-compact:pt-3.5 max-compact:pb-[15px]; box-shadow: var(--shadow-inset), var(--shadow-sm); }
+.pane-section { @apply rounded-[12px] border border-line bg-panel px-[18px] pb-[18px] pt-4 max-compact:px-3.5 max-compact:pt-3.5 max-compact:pb-4; box-shadow: var(--shadow-inset), var(--shadow-sm); }
 .pane-section.flush { @apply border-0 bg-transparent p-0! shadow-none!; }
 .pane-section-head { @apply mb-3 flex items-start justify-between gap-3.5 [&>div]:min-w-0 max-narrow:flex-col max-narrow:items-stretch; }
 .pane-section-title { @apply text-[14px] font-medium text-primary; }
@@ -69,7 +69,7 @@
 .settings-action-btn {
   @apply inline-flex min-h-[31px] items-center justify-center gap-1.5 rounded-[7px] border border-line bg-panel px-3 text-[13px] font-medium text-secondary;
   box-shadow: var(--btn-shadow);
-  @apply cursor-pointer transition-[border-color,background-color,color] duration-[var(--duration-fast)] enabled:hover:border-line-hover enabled:hover:bg-elevated enabled:hover:text-primary enabled:active:translate-y-[0.5px] disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none;
+  @apply cursor-pointer transition-[border-color,background-color,color,transform] duration-[var(--duration-fast)] enabled:hover:border-line-hover enabled:hover:bg-elevated enabled:hover:text-primary enabled:active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none;
 }
 .settings-action-btn.primary { border-color: var(--btn-primary-border); background: var(--btn-primary-bg); color: var(--btn-primary-fg); box-shadow: var(--btn-primary-shadow); }
 .settings-action-btn.primary:hover:not(:disabled) { border-color: var(--btn-primary-border); background: var(--btn-primary-hover); color: var(--btn-primary-fg); }
@@ -100,15 +100,15 @@
 .permission-mode-card.active.caution { border-color: color-mix(in srgb, var(--warning) 55%, var(--border)) !important; background: color-mix(in srgb, var(--warning) 10%, var(--bg-panel)) !important; box-shadow: var(--shadow-inset); }
 .permission-mode-title { @apply text-[13px] font-medium text-primary; }
 .permission-mode-description { @apply text-[12px] leading-[1.55] text-dim; }
-.theme-grid { @apply grid w-full grid-cols-[repeat(2,minmax(0,248px))] gap-3 max-wide:grid-cols-[repeat(2,minmax(0,1fr))] max-compact:grid-cols-1; }
+.theme-grid { @apply grid w-full grid-cols-2 gap-3 max-compact:grid-cols-1; }
 .theme-swatch {
-  @apply flex h-[140px] w-auto flex-col rounded-[12px] border border-line bg-panel p-2 text-secondary;
-  @apply cursor-pointer transition-[border-color,background-color] duration-[var(--duration-fast)];
-  box-shadow: var(--shadow-inset), var(--shadow-sm);
-  @apply after:mt-2.5 after:block after:text-left after:text-[13px] after:font-medium after:text-secondary after:content-[attr(data-label)];
-  @apply enabled:hover:border-line-hover enabled:hover:bg-elevated;
+  @apply flex h-[142px] w-auto flex-col rounded-[12px] border border-line bg-muted p-2.5 text-secondary;
+  @apply cursor-pointer transition-[border-color,background-color,transform] duration-[var(--duration-fast)];
+  box-shadow: var(--shadow-inset);
+  @apply after:mt-2 after:block after:text-left after:text-[13px] after:font-medium after:text-secondary after:content-[attr(data-label)];
+  @apply enabled:hover:border-line-hover enabled:hover:bg-elevated enabled:active:scale-[0.99];
 }
-.theme-swatch.active { @apply border-accent! after:text-primary; box-shadow: var(--shadow-inset), 0 0 0 2px var(--accent-subtle); }
+.theme-swatch.active { @apply border-accent! bg-panel! after:text-primary; box-shadow: var(--shadow-inset), 0 0 0 2px var(--accent-subtle); }
 .theme-preview { @apply flex h-full w-full flex-col overflow-hidden rounded-[8px] border border-line; }
 .theme-preview-chrome { @apply flex h-[13px] flex-none items-center gap-[3px] px-[6px]; }
 .theme-preview-chrome i { @apply h-1 w-1 rounded-full; background: var(--text-ghost); }

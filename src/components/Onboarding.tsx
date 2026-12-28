@@ -54,8 +54,8 @@ export function Onboarding({ snapshot }: { snapshot: AppSnapshot }) {
   const mode = snapshot.settings?.permissionMode || 'ask';
 
   return (
-    <div className="fixed inset-0 z-[620] flex items-center justify-center bg-[rgba(4,6,10,0.58)] p-6 backdrop-blur-[4px] animate-[dialogBackdropEnter_var(--duration-fast)_var(--ease)]" role="presentation">
-      <div className="max-h-[82vh] w-[min(600px,100%)] overflow-auto rounded-[12px] border border-line-hover bg-panel p-6 shadow-lg animate-[paletteEnter_var(--duration-fast)_var(--ease)] will-change-[opacity,transform]" role="dialog" aria-modal="true" aria-label="PiCode 快速设置">
+    <div className="fixed inset-0 z-[620] flex items-center justify-center bg-[color-mix(in_srgb,var(--bg-canvas)_68%,transparent)] p-6 backdrop-blur-[6px] animate-[dialogBackdropEnter_var(--duration-fast)_var(--ease)]" role="presentation">
+      <div className="max-h-[82vh] w-[min(600px,100%)] overflow-auto rounded-[16px] border border-line-hover bg-panel p-6 shadow-lg animate-[paletteEnter_var(--duration-fast)_var(--ease)] will-change-[opacity,transform]" role="dialog" aria-modal="true" aria-label="PiCode 快速设置">
         <div className="mb-5 flex items-start justify-between gap-3">
           <div>
             <span className="eyebrow">开始使用 PiCode</span>
@@ -90,8 +90,22 @@ export function Onboarding({ snapshot }: { snapshot: AppSnapshot }) {
                 ))}
               </div>
             ) : (
-              <div className="text-[12px] text-secondary">
-                还没有可用模型。<button className="border-0 bg-transparent text-accent-text underline" type="button" onClick={() => { finish(); controller.setView('settings'); }}>去配置供应商</button>
+              <div className="flex flex-wrap items-center gap-3 text-[12px] text-secondary">
+                <span>还没有可用模型。</span>
+                <button
+                  className="settings-action-btn primary min-h-[28px]! px-2.5! text-[12px]!"
+                  type="button"
+                  onClick={() => controller.openLoginPicker()}
+                >
+                  使用 GitHub Copilot / Codex / Claude 登录
+                </button>
+                <button
+                  className="border-0 bg-transparent text-accent-text underline"
+                  type="button"
+                  onClick={() => { finish(); controller.setView('settings'); }}
+                >
+                  去配置供应商
+                </button>
               </div>
             )}
           </div>

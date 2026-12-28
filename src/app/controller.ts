@@ -65,7 +65,9 @@ import {
 } from '../lib/utils';
 import { mergeSlashCommands } from '../lib/slash-commands';
 import { subagentDetailsOf } from '../lib/subagents';
-import { isInteractiveExtensionRequest } from '../lib/extension-ui';
+import { isAuthExtensionRequest, isInteractiveExtensionRequest } from '../lib/extension-ui';
+import { AuthController } from './controllers/auth-controller';
+import { WorkbenchController } from './controllers/workbench-controller';
 import { buildOptimizePrompt } from '../lib/prompt-optimizer';
 import { appStore } from './store';
 import {
@@ -131,12 +133,106 @@ export class PiStudioController {
   private selectedSessionLiveOnly = false;
   private pendingPrompts: PendingPrompt[] = [];
   /** One-shot tab hint consumed by CustomizationView on mount. */
-  private pendingCustomizationTab: 'optimize' | null = null;
+  private pendingCustomizationTab: 'extensions' | 'packages' | 'mcp' | 'skills' | 'prompts' | 'optimize' | 'automations' | null = null;
   private sessionRefreshTimer: number | null = null;
   private pollTimer: number | null = null;
   private unlisten: UnlistenFn[] = [];
   /** Monotonic token so only the latest session switch may mutate the timeline. */
   private sessionSwitchGeneration = 0;
+
+  private readonly auth = new AuthController({
+    hasActiveRuntime: () => {
+      const state = appStore.getSnapshot();
+      return state.hasActivePiSession || state.connection === 'connected';
+    },
+    sendPiExtensionCommand: async (command: string) => {
+      const result = await this.rpcCommand(
+        { type: 'prompt', message: command, streamingBehavior: 'followUp' },
+        '',
+        true,
+      );
+      return result.success;
+    },
+    respondToExtension: (request, response) => this.respondToExtension(request, response),
+    loadModels: (options) => this.loadModels(options),
+    loadSlashCommands: () => this.loadSlashCommands(),
+  });
+
+  private readonly workbench = new WorkbenchController({
+    hasActiveRuntime: () => {
+      const state = appStore.getSnapshot();
+      return state.hasActivePiSession || state.connection === 'connected';
+    },
+    sendPiExtensionCommand: async (command: string) => {
+      const result = await this.rpcCommand(
+        { type: 'prompt', message: command, streamingBehavior: 'followUp' },
+        '',
+        true,
+      );
+      return result.success;
+    },
+    loadSlashCommands: () => this.loadSlashCommands(),
+  });
+
+  async reloadMcpRuntime(): Promise<void> {
+    await this.workbench.reloadMcpRuntime();
+  }
+
+  async refreshMcpStatus(): Promise<void> {
+    await this.workbench.refreshMcpStatus();
+  }
+
+  async refreshSkillsCommands(): Promise<void> {
+    await this.workbench.refreshSkillsCommands();
+  }
+
+  openLoginPicker(): void {
+    this.auth.openLoginPicker();
+  }
+
+  closeLoginPicker(): void {
+    this.auth.closeLoginPicker();
+  }
+
+  closeOAuthDialog(): void {
+    this.auth.closeOAuthDialog();
+  }
+
+  async loadAuthProviders(): Promise<void> {
+    await this.auth.loadAuthProviders();
+  }
+
+  async startOAuthLogin(providerId: string, providerName?: string): Promise<void> {
+    await this.auth.startOAuthLogin(providerId, providerName);
+  }
+
+  submitOAuthSelect(optionId: string, optionLabel?: string): void {
+    this.auth.submitOAuthSelect(optionId, optionLabel);
+  }
+
+  submitOAuthPrompt(value: string): void {
+    this.auth.submitOAuthPrompt(value);
+  }
+
+  async submitManualOAuthCode(codeOrUrl: string): Promise<void> {
+    await this.auth.submitManualOAuthCode(codeOrUrl);
+  }
+
+  async cancelOAuthLogin(): Promise<void> {
+    await this.auth.cancelOAuthLogin();
+  }
+
+  async saveProviderApiKey(provider: string, apiKey: string): Promise<boolean> {
+    return this.auth.saveProviderApiKey(provider, apiKey);
+  }
+
+  async logoutProvider(providerId: string): Promise<boolean> {
+    return this.auth.logoutProvider(providerId);
+  }
+
+  async openAuthUrl(url: string): Promise<void> {
+    await this.auth.openAuthUrl(url);
+  }
 
   async initialize(): Promise<void> {
     if (this.initialized) return;
@@ -205,6 +301,7 @@ export class PiStudioController {
     if (view === 'settings') {
       void this.loadSettings();
       void this.loadModelsConfig();
+      void this.auth.loadAuthProviders();
     }
     if (view === 'customization') {
       void this.loadAutomations();
@@ -228,11 +325,17 @@ export class PiStudioController {
    * mount instead of racing a window event.
    */
   openOptimizeTemplates(): void {
-    this.pendingCustomizationTab = 'optimize';
+    this.openCustomizationTab('optimize');
+  }
+
+  openCustomizationTab(
+    tab: 'extensions' | 'packages' | 'mcp' | 'skills' | 'prompts' | 'optimize' | 'automations',
+  ): void {
+    this.pendingCustomizationTab = tab;
     this.setView('customization');
   }
 
-  consumePendingCustomizationTab(): 'optimize' | null {
+  consumePendingCustomizationTab(): 'extensions' | 'packages' | 'mcp' | 'skills' | 'prompts' | 'optimize' | 'automations' | null {
     const tab = this.pendingCustomizationTab;
     this.pendingCustomizationTab = null;
     return tab;
@@ -1107,6 +1210,23 @@ export class PiStudioController {
     // `instruction` is the body of a user template flagged `optimize: true`;
     // the builder handles the `{{input}}` placeholder and default wording.
     const prompt = buildOptimizePrompt(text, instruction);
+    const hasCustomProviderConfig = Boolean(state.modelsConfig?.providers?.[provider]);
+    if (state.hasActivePiSession || state.connection === 'connected') {
+      try {
+        const output = await this.auth.completePromptViaPi(
+          provider,
+          modelId,
+          prompt,
+          state.thinkingLevel,
+        );
+        if (output) return output;
+      } catch (piError) {
+        if (!hasCustomProviderConfig) {
+          notify('优化输入失败', String(piError), 'error');
+          return '';
+        }
+      }
+    }
     try {
       const result = await invoke<{ output?: string }>('complete_prompt_text', {
         request: { provider, modelId, prompt, thinkingLevel: state.thinkingLevel },
@@ -2071,6 +2191,7 @@ export class PiStudioController {
     void this.refreshWorkspaceFromHealth();
     void this.loadModels();
     void this.loadSlashCommands();
+    void this.auth.loadAuthProviders();
     this.refreshSessionsSoon(300);
     void this.resendUnconfirmedPrompts();
   }
@@ -2158,6 +2279,20 @@ export class PiStudioController {
         return true;
       case 'settings':
         this.setView('settings');
+        return true;
+      case 'login':
+        if (args) {
+          void this.startOAuthLogin(args);
+        } else {
+          this.openLoginPicker();
+        }
+        return true;
+      case 'logout':
+        if (args) {
+          void this.logoutProvider(args);
+        } else {
+          this.openLoginPicker();
+        }
         return true;
       case 'model': {
         // Open model dropdown via a custom event the Header listens for.
@@ -2279,7 +2414,31 @@ export class PiStudioController {
         break;
       case 'extension_ui_request': {
         const request = event as ExtensionUiRequest;
+        if (request.method === 'setStatus') {
+          if (request.statusKey === 'picode-auth-event') {
+            this.auth.handleAuthStatusEvent(
+              typeof request.statusText === 'string' ? request.statusText : undefined,
+            );
+            break;
+          }
+          if (request.statusKey === 'picode-complete-event') {
+            this.auth.handleCompleteStatusEvent(
+              typeof request.statusText === 'string' ? request.statusText : undefined,
+            );
+            break;
+          }
+          if (request.statusKey === 'picode-mcp-event') {
+            this.workbench.handleMcpStatusEvent(
+              typeof request.statusText === 'string' ? request.statusText : undefined,
+            );
+            break;
+          }
+        }
         if (isInteractiveExtensionRequest(request)) {
+          if (isAuthExtensionRequest(request)) {
+            this.auth.handleExtensionUiRequest(request);
+            break;
+          }
           appStore.update({ extensionUiRequest: request });
         } else if (request.method === 'notify') {
           const message = String(request.message || '').trim();
@@ -3040,6 +3199,9 @@ export class PiStudioController {
         if (payload === 'show-launcher') this.setView('projects');
         else if (payload === 'new-session') void this.newSession();
         else if (payload === 'open-settings') this.setView('settings');
+      }),
+      await listen('picode-auth-changed', () => {
+        void this.auth.reloadRuntimeAuth();
       }),
       await listen<{ status?: string; instance?: PiInstance; error?: string }>(
         'tau-pi-status',

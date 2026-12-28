@@ -295,9 +295,17 @@ pub async fn start_pi_process(
     let static_dir = normalize_child_path(resolve_static_dir(&app));
     let extension_dir = resolve_extension_dir(&app);
     let session_dir = normalize_child_path(pi_session_dir(&project_path)?);
-    let models_refresh_extension = resolve_models_refresh_extension(&app);
-    let reasoning_payload_extension = resolve_reasoning_payload_extension(&app);
-    let permissions_extension = resolve_permissions_extension(&app);
+    let bundled_extensions = resolve_bundled_extensions(
+        &app,
+        &[
+            "models-refresh.ts",
+            "reasoning-payload.ts",
+            "permissions.ts",
+            "auth-bridge.ts",
+            "memory-inject.ts",
+            "mcp-bridge.ts",
+        ],
+    );
 
     let mut command = Command::new(&pi_command.program);
     configure_hidden_process(&mut command);
@@ -321,13 +329,7 @@ pub async fn start_pi_process(
         "--no-approve"
     });
 
-    if let Some(extension) = models_refresh_extension {
-        command.arg("--extension").arg(extension);
-    }
-    if let Some(extension) = reasoning_payload_extension {
-        command.arg("--extension").arg(extension);
-    }
-    if let Some(extension) = permissions_extension {
+    for extension in bundled_extensions {
         command.arg("--extension").arg(extension);
     }
 
@@ -425,18 +427,23 @@ async fn start_pi_rpc_process(
 ) -> Result<PiInstance, String> {
     let pi_command = resolve_pi_command(&app)?;
     let session_dir = normalize_child_path(pi_session_dir(&project_path)?);
-    let models_refresh_extension = resolve_models_refresh_extension(&app);
-    let reasoning_payload_extension = resolve_reasoning_payload_extension(&app);
-    let permissions_extension = resolve_permissions_extension(&app);
+    let bundled_extensions = resolve_bundled_extensions(
+        &app,
+        &[
+            "models-refresh.ts",
+            "reasoning-payload.ts",
+            "permissions.ts",
+            "auth-bridge.ts",
+            "memory-inject.ts",
+            "mcp-bridge.ts",
+        ],
+    );
     crate::settings::append_desktop_log(format!(
-        "starting Pi RPC command={} cwd={} session_dir={} models_refresh={}",
+        "starting Pi RPC command={} cwd={} session_dir={} bundled_extensions={}",
         pi_command.display,
         project_path.display(),
         session_dir.display(),
-        models_refresh_extension
-            .as_ref()
-            .map(|path| path.display().to_string())
-            .unwrap_or_else(|| "none".into())
+        bundled_extensions.len()
     ));
 
     let mut command = Command::new(&pi_command.program);
@@ -458,13 +465,7 @@ async fn start_pi_rpc_process(
         "--no-approve"
     });
 
-    if let Some(extension) = models_refresh_extension {
-        command.arg("--extension").arg(extension);
-    }
-    if let Some(extension) = reasoning_payload_extension {
-        command.arg("--extension").arg(extension);
-    }
-    if let Some(extension) = permissions_extension {
+    for extension in bundled_extensions {
         command.arg("--extension").arg(extension);
     }
 
@@ -1035,13 +1036,13 @@ fn resolve_extension_file(app: &AppHandle) -> PathBuf {
         })
 }
 
-fn resolve_models_refresh_extension(app: &AppHandle) -> Option<PathBuf> {
+fn resolve_bundled_extension(app: &AppHandle, file_name: &str) -> Option<PathBuf> {
     let candidates = [
-        resolve_extension_dir(app).map(|dir| dir.join("models-refresh.ts")),
+        resolve_extension_dir(app).map(|dir| dir.join(file_name)),
         Some(
             Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("extensions")
-                .join("models-refresh.ts"),
+                .join(file_name),
         ),
     ];
     candidates
@@ -1051,36 +1052,11 @@ fn resolve_models_refresh_extension(app: &AppHandle) -> Option<PathBuf> {
         .map(normalize_child_path)
 }
 
-fn resolve_reasoning_payload_extension(app: &AppHandle) -> Option<PathBuf> {
-    let candidates = [
-        resolve_extension_dir(app).map(|dir| dir.join("reasoning-payload.ts")),
-        Some(
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("extensions")
-                .join("reasoning-payload.ts"),
-        ),
-    ];
-    candidates
-        .into_iter()
-        .flatten()
-        .find(|path| path.exists())
-        .map(normalize_child_path)
-}
-
-fn resolve_permissions_extension(app: &AppHandle) -> Option<PathBuf> {
-    let candidates = [
-        resolve_extension_dir(app).map(|dir| dir.join("permissions.ts")),
-        Some(
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("extensions")
-                .join("permissions.ts"),
-        ),
-    ];
-    candidates
-        .into_iter()
-        .flatten()
-        .find(|path| path.exists())
-        .map(normalize_child_path)
+fn resolve_bundled_extensions(app: &AppHandle, file_names: &[&str]) -> Vec<PathBuf> {
+    file_names
+        .iter()
+        .filter_map(|name| resolve_bundled_extension(app, name))
+        .collect()
 }
 
 fn extension_node_path(extension_dir: &Path) -> Option<std::ffi::OsString> {

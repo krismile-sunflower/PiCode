@@ -6,7 +6,7 @@
  * when opening /model; RPC has no equivalent, so we expose a slash command that
  * the desktop app can invoke after saving models.json.
  */
-import type { ExtensionAPI } from "@mariozechner/pi-coding-agent";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 export default function (pi: ExtensionAPI) {
   pi.registerCommand("refresh-models", {
@@ -17,6 +17,7 @@ export default function (pi: ExtensionAPI) {
         // asynchronously — awaiting it is required before registry reads,
         // otherwise the notification and the desktop poll both see the stale
         // snapshot.
+        ctx.modelRegistry.authStorage.reload();
         await ctx.modelRegistry.refresh();
         const available = await ctx.modelRegistry.getAvailable();
         await ctx.ui.notify(

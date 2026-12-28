@@ -168,7 +168,7 @@ const highRiskBashPattern =
   /\b(?:rm\s+(?:-[^\s]*[rf][^\s]*\s+|[^\n]*--(?:recursive|force))|(?:Remove-Item|ri|del|erase)\b[^\n]*(?:-Recurse|-Force|\/s|\/q)|(?:sudo|doas|su\s+-|runas)\b|git\s+(?:push\b[^\n]*(?:--force(?:-with-lease)?|\s-f\b)|reset\s+--hard|clean\s+-[^\s]*f)|(?:curl|wget)\b[^\n]*\|\s*(?:sh|bash|zsh|fish|pwsh|powershell|python|node)\b|(?:chmod\s+(?:-R\s+)?(?:777|a\+[rwx]+)|chown\s+-R)\b|(?:mkfs(?:\.[a-z0-9]+)?|dd\s+if=|diskutil\s+erase|shutdown|reboot|halt|killall\s+-9)\b)/i;
 
 const sensitivePathPattern =
-  /(?:^|[\\/])(?:\.env(?:\.(?!example\b|sample\b|template\b)[\w.-]+)?|\.ssh(?:[\\/]|$)|id_(?:rsa|ed25519|ecdsa|dsa)(?:\.pub)?$|\.aws[\\/]credentials$|\.npmrc$|\.pypirc$|\.netrc$|\.git[\\/](?:config|hooks(?:[\\/]|$))|(?:settings|models)\.json$|secrets?\.[\w.-]+$|credentials\.[\w.-]+$)/i;
+  /(?:^|[\\/])(?:\.env(?:\.(?!example\b|sample\b|template\b)[\w.-]+)?(?:$|[^\w.-])|\.ssh(?:[\\/]|$)|id_(?:rsa|ed25519|ecdsa|dsa)(?:\.pub)?$|\.aws[\\/]credentials$|\.npmrc$|\.pypirc$|\.netrc$|\.git[\\/](?:config|hooks(?:[\\/]|$))|(?:settings|models|auth)\.json$|secrets?\.[\w.-]+$|credentials\.[\w.-]+$)/i;
 
 /** True for destructive shell commands or mutations to sensitive credential/config paths. */
 export function isHighRiskToolCall(toolName: unknown, input: unknown): boolean {

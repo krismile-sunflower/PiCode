@@ -1,12 +1,17 @@
 pub mod api;
+pub mod auth;
 pub mod automations;
 pub mod desktop;
 pub mod extensions;
 pub mod files;
 pub mod git;
+pub mod mcp;
+pub mod memory;
 pub mod models;
 pub mod packages;
 pub mod prompts;
 pub mod sessions;
 pub mod sidecar;
+pub mod skills;
+pub mod terminal;
 pub mod worktrees;

@@ -53,6 +53,7 @@ pub struct AppState {
     pub rpc_pending: Mutex<HashMap<String, RpcPending>>,
     pub rpc_next_id: AtomicU64,
     pub ws_sender: Mutex<Option<tokio::sync::mpsc::UnboundedSender<String>>>,
+    pub terminal_kills: Mutex<HashMap<String, oneshot::Sender<()>>>,
 }
 
 
@@ -100,6 +101,10 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             commands::api::api_request,
+            commands::auth::get_auth_summary,
+            commands::auth::save_provider_api_key,
+            commands::auth::remove_provider_auth,
+            commands::auth::open_auth_url,
             commands::automations::list_automations,
             commands::automations::run_automation,
             commands::automations::save_automations,
@@ -123,6 +128,16 @@ pub fn run() {
             commands::prompts::list_pi_prompts,
             commands::prompts::save_pi_prompt,
             commands::prompts::delete_pi_prompt,
+            commands::skills::list_pi_skills,
+            commands::skills::save_pi_skill,
+            commands::skills::toggle_pi_skill,
+            commands::skills::delete_pi_skill,
+            commands::memory::get_work_memories,
+            commands::memory::save_work_memories,
+            commands::mcp::get_mcp_config,
+            commands::mcp::save_mcp_config,
+            commands::terminal::run_workspace_command,
+            commands::terminal::kill_workspace_command,
             commands::files::list_files,
             commands::files::search_project_files,
             commands::files::read_project_instructions,
@@ -230,6 +245,7 @@ pub fn run() {
         // mirror ports bound and drifting the next launch to a higher port.
         .run(|app_handle, event| {
             if let tauri::RunEvent::Exit = event {
+                commands::terminal::kill_all_terminals(&app_handle.state::<AppState>());
                 commands::sidecar::shutdown_all(&app_handle.state::<AppState>());
             }
         });}

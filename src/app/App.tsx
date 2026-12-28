@@ -10,7 +10,9 @@ import { Sidebar } from '../components/Sidebar';
 import { ConfirmHost } from '../components/ConfirmDialog';
 import { ShortcutsHelp } from '../components/ShortcutsHelp';
 import { Onboarding } from '../components/Onboarding';
-import { ChangesView, CustomizationView, ProjectsView, SettingsView } from '../components/Views';
+import { OAuthLoginDialog } from '../components/auth/OAuthLoginDialog';
+import { ChangesView, CommandCenterView, CustomizationView, ProjectsView, SettingsView } from '../components/Views';
+import { EmptyChatHero } from '../components/chrome/EmptyChatHero';
 import {
   CommandPalette,
   Composer,
@@ -243,6 +245,7 @@ export function App() {
       if (event.key === 'Escape') {
         if (shortcutsOpen) setShortcutsOpen(false);
         else if (commandsOpen) setCommandsOpen(false);
+        else if (snapshot.loginPickerOpen) controller.closeLoginPicker();
         else if (snapshot.view !== 'chat') controller.returnToChat();
         else if (snapshot.extensionUiRequest) {
           controller.respondToExtension(
@@ -267,12 +270,20 @@ export function App() {
     };
     document.addEventListener('keydown', keydown);
     return () => document.removeEventListener('keydown', keydown);
-  }, [commandsOpen, fileOpen, shortcutsOpen, sidebarOpen, snapshot.extensionUiRequest, snapshot.isStreaming, snapshot.view, toggleFiles, toggleSidebar]);
+  }, [commandsOpen, fileOpen, shortcutsOpen, sidebarOpen, snapshot.extensionUiRequest, snapshot.isStreaming, snapshot.loginPickerOpen, snapshot.view, toggleFiles, toggleSidebar]);
 
   useEffect(() => {
     const show = () => setShortcutsOpen(true);
+    const openLogin = () => controller.openLoginPicker();
+    const openFilePreview = () => setFileOpen(true);
     window.addEventListener('pi-studio:show-shortcuts', show);
-    return () => window.removeEventListener('pi-studio:show-shortcuts', show);
+    window.addEventListener('pi-studio:open-login-picker', openLogin);
+    window.addEventListener('pi-studio:open-file-preview', openFilePreview);
+    return () => {
+      window.removeEventListener('pi-studio:show-shortcuts', show);
+      window.removeEventListener('pi-studio:open-login-picker', openLogin);
+      window.removeEventListener('pi-studio:open-file-preview', openFilePreview);
+    };
   }, []);
 
   useEffect(() => {
@@ -288,6 +299,21 @@ export function App() {
     document.addEventListener('visibilitychange', visibility);
     return () => document.removeEventListener('visibilitychange', visibility);
   }, [snapshot.hasActivePiSession]);
+
+  const isGitRepo = Boolean(snapshot.gitStatus?.isRepository);
+  const hasConfiguredAuth =
+    (snapshot.authProviders || []).some((item) => item.configured) ||
+    Object.keys(snapshot.modelsConfig?.providers || {}).length > 0;
+  const mcpToolCount = (snapshot.mcpRuntimeStatus || [])
+    .filter((item) => item.status === 'connected')
+    .reduce((sum, item) => sum + (item.toolCount || 0), 0);
+  const isEmptyWelcomeChat =
+    snapshot.view === 'chat' &&
+    !snapshot.isStreaming &&
+    !snapshot.sessionSwitching &&
+    !snapshot.extensionUiRequest &&
+    (snapshot.timeline.length === 0 ||
+      snapshot.timeline.every((item) => item.kind === 'message' && Boolean(item.message.welcome)));
 
   const addPendingFile = (file: FileAttachment) => {
     setPendingFiles((current) =>
@@ -319,46 +345,78 @@ export function App() {
             fileOpen={fileOpen}
             onToggleFiles={toggleFiles}
           />
+          {snapshot.view === 'command-center' ? <CommandCenterView snapshot={snapshot} /> : null}
           {snapshot.view === 'projects' ? <ProjectsView snapshot={snapshot} /> : null}
           {snapshot.view === 'changes' ? <ChangesView snapshot={snapshot} /> : null}
           {snapshot.view === 'settings' ? <SettingsView snapshot={snapshot} /> : null}
           {snapshot.view === 'customization' ? <CustomizationView snapshot={snapshot} /> : null}
           {snapshot.view === 'chat' ? (
-            <div className="relative z-[1] flex min-h-0 flex-auto flex-col overflow-hidden isolate">
-              <MessageList
-                timeline={snapshot.timeline}
-                streaming={snapshot.isStreaming}
-                switching={snapshot.sessionSwitching}
-                extensionUiRequest={snapshot.extensionUiRequest}
-                onDeleteMessage={(entryId) => controller.deleteSessionMessage(entryId)}
-                onEditMessage={(message) => {
-                  if (!message.sessionEntryId) return;
-                  setEditingMessage({ entryId: message.sessionEntryId, text: message.content, images: message.images });
-                }}
-                onForkMessage={(entryId) => {
-                  const filePath = snapshot.selectedSessionFile;
-                  if (filePath) void controller.forkSession(filePath, entryId);
-                }}
-                onRegenerate={() => void controller.regenerateLastResponse()}
-                onOpenChanges={() => {
-                  // The entry point sits at the end of a turn, so the review
-                  // pane opens on this turn's changes rather than the whole tree.
-                  void controller.setGitReviewScope('turn');
-                  controller.setView('changes');
-                }}
-                onRespondToExtension={(request, response) => controller.respondToExtension(request, response)}
-              />
-              <Composer
-                snapshot={snapshot}
-                pendingFiles={pendingFiles}
-                editingMessage={editingMessage}
-                onCancelEditing={() => setEditingMessage(null)}
-                onRemoveFile={(path) =>
-                  setPendingFiles((current) => current.filter((file) => file.path !== path))
-                }
-                onOpenCommands={() => setCommandsOpen(true)}
-              />
-            </div>
+            isEmptyWelcomeChat ? (
+              <div className="relative z-[1] flex min-h-0 flex-auto flex-col overflow-hidden isolate">
+                <EmptyChatHero
+                  isGitRepo={isGitRepo}
+                  noFolder={snapshot.workspace.noFolder}
+                  hasConfiguredAuth={hasConfiguredAuth}
+                  mcpToolCount={mcpToolCount}
+                  composer={
+                    <Composer
+                      snapshot={snapshot}
+                      pendingFiles={pendingFiles}
+                      editingMessage={editingMessage}
+                      variant="centered"
+                      onCancelEditing={() => setEditingMessage(null)}
+                      onRemoveFile={(path) =>
+                        setPendingFiles((current) => current.filter((file) => file.path !== path))
+                      }
+                      onOpenCommands={() => setCommandsOpen(true)}
+                    />
+                  }
+                />
+              </div>
+            ) : (
+              <div className="relative z-[1] flex min-h-0 flex-auto flex-col overflow-hidden isolate">
+                <MessageList
+                  timeline={snapshot.timeline}
+                  streaming={snapshot.isStreaming}
+                  switching={snapshot.sessionSwitching}
+                  isGitRepo={isGitRepo}
+                  noFolder={snapshot.workspace.noFolder}
+                  modelLabel={snapshot.currentModelId || ''}
+                  hasConfiguredAuth={hasConfiguredAuth}
+                  mcpToolCount={mcpToolCount}
+                  extensionUiRequest={snapshot.extensionUiRequest}
+                  onDeleteMessage={(entryId) => controller.deleteSessionMessage(entryId)}
+                  onEditMessage={(message) => {
+                    if (!message.sessionEntryId) return;
+                    setEditingMessage({ entryId: message.sessionEntryId, text: message.content, images: message.images });
+                  }}
+                  onForkMessage={(entryId) => {
+                    const filePath = snapshot.selectedSessionFile;
+                    if (filePath) void controller.forkSession(filePath, entryId);
+                  }}
+                  onRegenerate={() => void controller.regenerateLastResponse()}
+                  onOpenChanges={() => {
+                    // The entry point sits at the end of a turn, so the review
+                    // pane opens on this turn's changes rather than the whole tree.
+                    void controller.setGitReviewScope('turn');
+                    controller.setView('changes');
+                  }}
+                  onRespondToExtension={(request, response) => controller.respondToExtension(request, response)}
+                  onAbort={() => controller.abort()}
+                />
+                <Composer
+                  snapshot={snapshot}
+                  pendingFiles={pendingFiles}
+                  editingMessage={editingMessage}
+                  variant="docked"
+                  onCancelEditing={() => setEditingMessage(null)}
+                  onRemoveFile={(path) =>
+                    setPendingFiles((current) => current.filter((file) => file.path !== path))
+                  }
+                  onOpenCommands={() => setCommandsOpen(true)}
+                />
+              </div>
+            )
           ) : null}
         </main>
         <div
@@ -389,6 +447,7 @@ export function App() {
       />
       <ShortcutsHelp open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <ExtensionDialog request={snapshot.extensionUiRequest} />
+      <OAuthLoginDialog snapshot={snapshot} />
       <Onboarding snapshot={snapshot} />
       <ConfirmHost />
       <ToastRegion />

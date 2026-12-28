@@ -1,6 +1,10 @@
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { notify } from '../app/controller-contracts';
 import { apiJson, postJson } from '../lib/desktop';
 import type { AppSnapshot, FileAttachment, GitChange, GitChangeArea, PlanSessionState, PlanStep, TimelineItem, ToolExecution } from '../lib/types';
+import { basename } from '../lib/utils';
 import {
   ArrowDown,
   ArrowUp,
@@ -9,14 +13,22 @@ import {
   ChevronRight,
   CircleAlert,
   Code2,
+  Copy,
+  CornerDownLeft,
   ExternalLink,
   Eye,
   FileText,
   Folder,
+  Maximize2,
   Plus,
   RotateCw,
+  Search,
+  Square,
+  Terminal,
+  Trash2,
   X,
 } from 'lucide-react';
+import { ArtifactPreviewModal } from './ArtifactPreviewModal';
 import { DiffView } from './DiffView';
 import hljs from './highlight';
 import { Markdown } from './Markdown';
@@ -57,6 +69,47 @@ interface GitChangeTreeNode {
 
 type WorkspaceTab = 'plan' | 'changes' | 'files' | 'terminal';
 type PlanSurface = 'idle' | 'planning' | 'blocked-review' | 'execution' | 'result';
+
+interface ManualCommandRun {
+  runId: string;
+  command: string;
+  cwd: string;
+  output: string;
+  status: 'running' | 'complete' | 'error';
+  exitCode?: number;
+}
+
+interface TerminalOutputPayload {
+  runId: string;
+  stream: string;
+  chunk: string;
+  done: boolean;
+  exitCode?: number;
+}
+
+const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+function resolveCdTarget(currentDir: string, target: string): string {
+  const cleaned = target.trim().replace(/^["']|["']$/g, '');
+  if (!cleaned) return currentDir;
+  if (/^[a-zA-Z]:[\\/]/.test(cleaned) || cleaned.startsWith('/')) {
+    return cleaned;
+  }
+  const sep = currentDir.includes('\\') ? '\\' : '/';
+  const parts = currentDir.replace(/[\\/]+$/, '').split(/[\\/]/).filter(Boolean);
+  for (const segment of cleaned.split(/[\\/]/).filter(Boolean)) {
+    if (segment === '.') continue;
+    if (segment === '..') {
+      if (parts.length > 1) parts.pop();
+    } else {
+      parts.push(segment);
+    }
+  }
+  if (currentDir.startsWith('/')) {
+    return `/${parts.join('/')}`;
+  }
+  return parts.join(sep);
+}
 
 const workspaceTabOrder: readonly WorkspaceTab[] = ['plan', 'changes', 'files', 'terminal'];
 
@@ -270,7 +323,15 @@ export function FileSidebar({ rootPath, open, snapshot, planTabRequest = 0, onCl
   const [error, setError] = useState('');
   const [preview, setPreview] = useState<FileContentResponse | null>(null);
   const [previewMode, setPreviewMode] = useState<'rich' | 'source'>('rich');
+  const [fullWidthPreviewOpen, setFullWidthPreviewOpen] = useState(false);
+  const [fileFilter, setFileFilter] = useState('');
   const [tab, setTab] = useState<WorkspaceTab>('files');
+  const [manualRuns, setManualRuns] = useState<ManualCommandRun[]>([]);
+  const [consoleFilter, setConsoleFilter] = useState<'all' | 'manual' | 'agent'>('all');
+  const [consoleCwd, setConsoleCwd] = useState(rootPath || '');
+  const [consoleInput, setConsoleInput] = useState('');
+  const [commandHistory, setCommandHistory] = useState<string[]>([]);
+  const [historyIndex, setHistoryIndex] = useState(-1);
   const [expandedChangePaths, setExpandedChangePaths] = useState<Set<string>>(new Set());
   const [gitCommitMessage, setGitCommitMessage] = useState('');
   const [gitAction, setGitAction] = useState<'pull' | 'commit' | 'push' | 'stage' | 'unstage' | null>(null);
@@ -298,8 +359,61 @@ export function FileSidebar({ rootPath, open, snapshot, planTabRequest = 0, onCl
     setItemsByPath({});
     setExpanded(new Set());
     setPreview(null);
+    setFileFilter('');
+    setFullWidthPreviewOpen(false);
+    setConsoleCwd(rootPath || '');
     if (open && rootPath) void load(rootPath);
   }, [open, rootPath]);
+
+  useEffect(() => {
+    const onOpenPreview = (event: Event) => {
+      const target = (event as CustomEvent<{ path?: string }>).detail?.path?.trim();
+      if (!target) return;
+      const resolved =
+        /^[a-zA-Z]:[\\/]/.test(target) || target.startsWith('/') || !rootPath
+          ? target
+          : `${rootPath.replace(/[\\/]+$/, '')}/${target.replace(/^[./\\]+/, '')}`;
+      setTab('files');
+      void openPreview({
+        path: resolved,
+        name: basename(resolved) || resolved,
+        isDirectory: false,
+      });
+    };
+    window.addEventListener('pi-studio:open-file-preview', onOpenPreview);
+    return () => window.removeEventListener('pi-studio:open-file-preview', onOpenPreview);
+  }, [rootPath]);
+
+  useEffect(() => {
+    if (!isDesktop) return;
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    void listen<TerminalOutputPayload>('picode-terminal-output', (event) => {
+      if (!active || !event.payload) return;
+      const { runId, chunk, done, exitCode } = event.payload;
+      setManualRuns((current) =>
+        current.map((run) => {
+          if (run.runId !== runId) return run;
+          const nextOutput = chunk ? `${run.output}${chunk}` : run.output;
+          if (!done) {
+            return { ...run, output: nextOutput };
+          }
+          return {
+            ...run,
+            output: nextOutput,
+            exitCode,
+            status: exitCode === 0 ? 'complete' : 'error',
+          };
+        }),
+      );
+    }).then((dispose) => {
+      unlisten = dispose;
+    });
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => {
     if (open && rootPath && (tab === 'changes' || snapshot.plan.phase === 'complete')) void controller.loadGitStatus();
@@ -363,24 +477,45 @@ export function FileSidebar({ rootPath, open, snapshot, planTabRequest = 0, onCl
       setPlanSaving(false);
     }
   };
+  const showChangesTab =
+    !snapshot.workspace?.noFolder && (!snapshot.gitStatus || snapshot.gitStatus.isRepository);
+  const activeTabOrder: readonly WorkspaceTab[] = showChangesTab
+    ? workspaceTabOrder
+    : ['plan', 'files', 'terminal'];
+
+  useEffect(() => {
+    if (!showChangesTab && tab === 'changes') {
+      setTab('files');
+    }
+  }, [showChangesTab, tab]);
+
   const registerWorkspaceTab = (name: WorkspaceTab) => (node: HTMLButtonElement | null) => {
     if (node) workspaceTabButtons.current.set(name, node);
     else workspaceTabButtons.current.delete(name);
   };
   const handleWorkspaceTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const current = workspaceTabOrder.indexOf(tab);
+    const current = activeTabOrder.indexOf(tab);
     let next = current;
-    if (event.key === 'ArrowRight') next = (current + 1) % workspaceTabOrder.length;
-    else if (event.key === 'ArrowLeft') next = (current - 1 + workspaceTabOrder.length) % workspaceTabOrder.length;
+    if (event.key === 'ArrowRight') next = (current + 1) % activeTabOrder.length;
+    else if (event.key === 'ArrowLeft') next = (current - 1 + activeTabOrder.length) % activeTabOrder.length;
     else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = workspaceTabOrder.length - 1;
+    else if (event.key === 'End') next = activeTabOrder.length - 1;
     else return;
     event.preventDefault();
-    const nextTab = workspaceTabOrder[next]!;
+    const nextTab = activeTabOrder[next]!;
     setTab(nextTab);
     workspaceTabButtons.current.get(nextTab)?.focus();
   };
-  const runGitAction = async (action: 'pull' | 'commit' | 'push' | 'stage' | 'unstage', operation: () => Promise<boolean>) => {
+  const filteredRootItems = useMemo(() => {
+    const q = fileFilter.trim().toLowerCase();
+    if (!q) return rootItems;
+    return rootItems.filter((item) => item.name.toLowerCase().includes(q));
+  }, [fileFilter, rootItems]);
+
+  const runGitAction = async (
+    action: 'pull' | 'commit' | 'push' | 'stage' | 'unstage',
+    operation: () => Promise<boolean>,
+  ) => {
     setGitAction(action);
     try {
       const completed = await operation();
@@ -535,18 +670,121 @@ export function FileSidebar({ rootPath, open, snapshot, planTabRequest = 0, onCl
     return parseDelimitedRows(previewText, delimiter);
   }, [isCsvPreview, preview, previewText]);
 
+  const runManualCommand = async () => {
+    const command = consoleInput.trim();
+    if (!command) return;
+    setConsoleInput('');
+    setCommandHistory((prev) => [command, ...prev.filter((item) => item !== command)].slice(0, 40));
+    setHistoryIndex(-1);
+
+    if (command === 'clear' || command === 'cls') {
+      setManualRuns([]);
+      return;
+    }
+
+    const cdMatch = /^cd(?:\s+(.+))?$/i.exec(command);
+    if (cdMatch) {
+      const target = cdMatch[1]?.trim();
+      if (target) {
+        setConsoleCwd((prev) => resolveCdTarget(prev || rootPath || '', target));
+      } else if (rootPath) {
+        setConsoleCwd(rootPath);
+      }
+      return;
+    }
+
+    if (!isDesktop) {
+      notify('控制台需要桌面运行时', '仅可在 Tauri 桌面客户端内执行工作区命令。', 'info');
+      return;
+    }
+
+    const runId = `cmd-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const targetCwd = consoleCwd || rootPath || '';
+    setManualRuns((prev) => [
+      {
+        runId,
+        command,
+        cwd: targetCwd,
+        output: '',
+        status: 'running',
+      },
+      ...prev,
+    ]);
+
+    try {
+      await invoke('run_workspace_command', {
+        request: {
+          runId,
+          command,
+          cwd: targetCwd || null,
+        },
+      });
+    } catch (err) {
+      setManualRuns((prev) =>
+        prev.map((run) =>
+          run.runId === runId
+            ? { ...run, status: 'error', output: `${run.output}${String(err)}\n` }
+            : run,
+        ),
+      );
+    }
+  };
+
+  const stopManualCommand = async (runId: string) => {
+    if (!isDesktop) return;
+    try {
+      await invoke('kill_workspace_command', { request: { runId } });
+    } catch (err) {
+      notify('停止命令失败', String(err), 'error');
+    }
+  };
+
+  const handleConsoleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      void runManualCommand();
+      return;
+    }
+    if (event.key === 'ArrowUp' && commandHistory.length > 0) {
+      event.preventDefault();
+      const nextIndex = Math.min(historyIndex + 1, commandHistory.length - 1);
+      setHistoryIndex(nextIndex);
+      setConsoleInput(commandHistory[nextIndex] || '');
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      const nextIndex = historyIndex - 1;
+      if (nextIndex < 0) {
+        setHistoryIndex(-1);
+        setConsoleInput('');
+      } else {
+        setHistoryIndex(nextIndex);
+        setConsoleInput(commandHistory[nextIndex] || '');
+      }
+    }
+  };
+
   return (
     <>
+      <ArtifactPreviewModal
+        file={fullWidthPreviewOpen ? preview : null}
+        textContent={previewText}
+        csvRows={csvRows}
+        onClose={() => setFullWidthPreviewOpen(false)}
+      />
       <div className={`hidden max-narrow:fixed max-narrow:inset-0 max-narrow:z-[300] max-narrow:block max-narrow:bg-[rgba(3,5,9,0.5)] transition-opacity duration-[var(--duration-slow)]${open ? ' max-narrow:opacity-100' : ' max-narrow:opacity-0 max-narrow:pointer-events-none'}`} onClick={onClose} />
       <aside className={`relative z-[120] flex h-full flex-col w-(--file-sidebar-width) min-w-(--file-sidebar-width) border-0 border-l border-l-divider bg-sidebar opacity-100 [backdrop-filter:none] [transition:margin-right_var(--duration-slow)_var(--ease),transform_var(--duration-slow)_var(--ease),opacity_var(--duration-fast)] max-narrow:fixed! max-narrow:top-0 max-narrow:right-0 max-narrow:bottom-0 max-narrow:z-[310] max-narrow:m-0! max-narrow:border-l-0 max-narrow:w-[min(var(--file-sidebar-width),86vw)]! max-narrow:min-w-[min(var(--file-sidebar-width),86vw)]! max-narrow:shadow-lg${open ? ' max-narrow:translate-x-0' : ' -mr-[calc(var(--file-sidebar-width)_+_5px)] pointer-events-none max-narrow:mr-0! max-narrow:translate-x-[102%] max-narrow:pointer-events-auto'}`} aria-label="文件浏览器">
         <div className="flex min-h-(--header-height) items-center gap-1.5 border-b border-divider pl-2 pr-1.5">
           <div className="flex min-w-0 flex-1 items-center gap-0.5 rounded-[8px] border border-divider bg-muted p-0.5" role="tablist" aria-label="工作区视图" aria-orientation="horizontal" onKeyDown={handleWorkspaceTabKeyDown}>
-            {([
-              ['plan', taskTabLabel, undefined],
-              ['changes', '变更', snapshot.gitStatus?.changes.length || undefined],
-              ['files', '文件', undefined],
-              ['terminal', '终端', terminalTools.length || undefined],
-            ] as Array<[WorkspaceTab, string, number | undefined]>).map(([id, label, count]) => (
+            {(
+              [
+                ['plan', taskTabLabel, undefined],
+                ...(showChangesTab
+                  ? [['changes', '变更', snapshot.gitStatus?.changes.length || undefined] as [WorkspaceTab, string, number | undefined]]
+                  : []),
+                ['files', '文件', undefined],
+                ['terminal', '控制台', terminalTools.length || undefined],
+              ] as Array<[WorkspaceTab, string, number | undefined]>
+            ).map(([id, label, count]) => (
               <button
                 key={id}
                 ref={registerWorkspaceTab(id)}
@@ -690,14 +928,177 @@ export function FileSidebar({ rootPath, open, snapshot, planTabRequest = 0, onCl
               {snapshot.selectedGitPath ? <div className="flex min-h-0 flex-1 flex-col border-t border-line bg-canvas"><div className="flex min-w-0 items-center justify-between gap-2 border-b border-line px-2.5 py-2 font-mono text-[12px] leading-[1.3] text-dim"><span className="overflow-hidden text-ellipsis whitespace-nowrap">{snapshot.gitDiffLoading ? '正在加载 diff…' : snapshot.gitDiff?.path}</span><small className="flex-none [font:inherit]">{snapshot.selectedGitArea === 'staged' ? '暂存区' : '工作区'}</small></div>{!snapshot.gitDiffLoading && snapshot.gitDiff ? (snapshot.gitDiff.diff ? <DiffView diff={snapshot.gitDiff.diff} className="max-h-[320px] overflow-auto" /> : <pre className="m-0 flex-1 overflow-auto p-2.5 font-mono text-[12px] leading-[1.55] text-secondary whitespace-pre-wrap">新建的未跟踪文件或二进制文件没有可展示的文本 diff。</pre>) : null}</div> : null}
             </div>
           ) : tab === 'terminal' ? (
-            <div className="h-full min-h-0 overflow-auto bg-sidebar p-2.5" id="file-sidebar-panel-terminal" role="tabpanel" aria-labelledby="file-sidebar-tab-terminal">
-              {terminalTools.length ? terminalTools.map((tool) => (
-                <section className={`mb-2.5 overflow-hidden rounded-[10px] border border-line bg-panel [box-shadow:var(--shadow-inset),var(--shadow-sm)]${tool.isError ? ' border-[color-mix(in_srgb,var(--error)_36%,var(--border))]' : ''}`} key={tool.toolCallId}>
-                  <div className="flex items-center justify-between gap-2 border-b border-divider bg-[var(--code-chrome-bg)] px-2.5 py-[7px] text-[12px] font-medium text-dim"><span className="overflow-hidden font-mono text-primary text-ellipsis whitespace-nowrap">{tool.toolName}</span><span className={tool.status === 'streaming' ? 'text-accent-text' : tool.isError ? 'text-error' : 'text-success'}>{tool.status === 'streaming' ? '执行中' : tool.isError ? '失败' : '完成'}</span></div>
-                  <code className="block overflow-hidden border-b border-divider bg-[var(--code-bg)] px-2.5 py-2 font-mono text-[12px] leading-[1.4] text-tool-accent-text text-ellipsis whitespace-nowrap">$ {terminalCommand(tool)}</code>
-                  <pre className="max-h-[180px] m-0 overflow-auto bg-[var(--code-bg)] px-2.5 py-2 font-mono text-[12px] leading-[1.5] text-secondary whitespace-pre-wrap">{tool.output || '命令未返回文本输出。'}</pre>
-                </section>
-              )) : <div className="px-3.5 py-7 text-center text-[12px] leading-[1.6] text-dim">本次会话还没有命令执行记录。运行命令后的输出会显示在这里。</div>}
+            <div className="flex h-full min-h-0 flex-col overflow-hidden bg-sidebar" id="file-sidebar-panel-terminal" role="tabpanel" aria-labelledby="file-sidebar-tab-terminal">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider bg-panel px-2.5 py-2">
+                <div className="inline-flex items-center gap-1">
+                  {([
+                    ['all', '全部', manualRuns.length + terminalTools.length],
+                    ['manual', '手动命令', manualRuns.length],
+                    ['agent', 'Agent 工具', terminalTools.length],
+                  ] as const).map(([key, label, count]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`inline-flex h-6 items-center gap-1 rounded-[6px] border px-2 text-[11px] font-medium cursor-pointer transition-colors ${
+                        consoleFilter === key
+                          ? 'border-accent bg-accent-subtle text-accent-text'
+                          : 'border-transparent bg-muted text-dim hover:text-secondary'
+                      }`}
+                      onClick={() => setConsoleFilter(key)}
+                    >
+                      <span>{label}</span>
+                      {count > 0 ? <span className="font-mono tabular-nums">{count}</span> : null}
+                    </button>
+                  ))}
+                </div>
+                {manualRuns.length > 0 ? (
+                  <button
+                    type="button"
+                    className="inline-flex h-6 items-center gap-1 rounded-[6px] border border-line bg-transparent px-2 text-[11px] text-dim hover:bg-glass-hover hover:text-primary"
+                    onClick={() => setManualRuns([])}
+                  >
+                    <Trash2 size={11} />
+                    <span>清空记录</span>
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="min-h-0 flex-1 overflow-auto p-2.5">
+                {(consoleFilter === 'all' || consoleFilter === 'manual') &&
+                  manualRuns.map((run) => (
+                    <section
+                      className={`mb-2.5 overflow-hidden rounded-[10px] border border-line bg-panel [box-shadow:var(--shadow-inset),var(--shadow-sm)]${
+                        run.status === 'error'
+                          ? ' border-[color-mix(in_srgb,var(--error)_36%,var(--border))]'
+                          : ''
+                      }`}
+                      key={run.runId}
+                    >
+                      <div className="flex items-center justify-between gap-2 border-b border-divider bg-[var(--code-chrome-bg)] px-2.5 py-[6px] text-[12px] font-medium text-dim">
+                        <span className="inline-flex min-w-0 items-center gap-1.5 font-mono text-primary">
+                          <Terminal size={12} className="text-accent-text flex-none" />
+                          <span className="truncate">{basename(run.cwd) || '工作区'}</span>
+                        </span>
+                        <div className="flex flex-none items-center gap-1.5">
+                          <span
+                            className={
+                              run.status === 'running'
+                                ? 'text-accent-text'
+                                : run.status === 'error'
+                                  ? 'text-error'
+                                  : 'text-success'
+                            }
+                          >
+                            {run.status === 'running'
+                              ? '执行中'
+                              : run.status === 'error'
+                                ? `失败${typeof run.exitCode === 'number' ? ` (${run.exitCode})` : ''}`
+                                : '完成'}
+                          </span>
+                          {run.status === 'running' ? (
+                            <button
+                              type="button"
+                              className="inline-flex h-5 items-center gap-1 rounded-[5px] border border-line bg-muted px-1.5 text-[11px] text-error hover:bg-glass-hover"
+                              onClick={() => void stopManualCommand(run.runId)}
+                            >
+                              <Square size={10} />
+                              <span>停止</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="inline-flex h-5 items-center justify-center rounded-[5px] border border-transparent bg-transparent px-1 text-dim hover:bg-glass-hover hover:text-primary"
+                              title="复制输出"
+                              onClick={() => {
+                                void navigator.clipboard.writeText(run.output || run.command);
+                                notify('已复制控制台输出', '内容已写入剪贴板。', 'success');
+                              }}
+                            >
+                              <Copy size={11} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <code className="block overflow-hidden border-b border-divider bg-[var(--code-bg)] px-2.5 py-2 font-mono text-[12px] leading-[1.4] text-tool-accent-text text-ellipsis whitespace-nowrap">
+                        $ {run.command}
+                      </code>
+                      <pre className="max-h-[220px] m-0 overflow-auto bg-[var(--code-bg)] px-2.5 py-2 font-mono text-[12px] leading-[1.5] text-secondary whitespace-pre-wrap">
+                        {run.output || (run.status === 'running' ? '正在等待输出…' : '命令未返回文本输出。')}
+                      </pre>
+                    </section>
+                  ))}
+
+                {(consoleFilter === 'all' || consoleFilter === 'agent') &&
+                  terminalTools.map((tool) => (
+                    <section
+                      className={`mb-2.5 overflow-hidden rounded-[10px] border border-line bg-panel [box-shadow:var(--shadow-inset),var(--shadow-sm)]${
+                        tool.isError ? ' border-[color-mix(in_srgb,var(--error)_36%,var(--border))]' : ''
+                      }`}
+                      key={tool.toolCallId}
+                    >
+                      <div className="flex items-center justify-between gap-2 border-b border-divider bg-[var(--code-chrome-bg)] px-2.5 py-[7px] text-[12px] font-medium text-dim">
+                        <span className="overflow-hidden font-mono text-primary text-ellipsis whitespace-nowrap">
+                          {tool.toolName}
+                        </span>
+                        <span
+                          className={
+                            tool.status === 'streaming'
+                              ? 'text-accent-text'
+                              : tool.isError
+                                ? 'text-error'
+                                : 'text-success'
+                          }
+                        >
+                          {tool.status === 'streaming' ? '执行中' : tool.isError ? '失败' : '完成'}
+                        </span>
+                      </div>
+                      <code className="block overflow-hidden border-b border-divider bg-[var(--code-bg)] px-2.5 py-2 font-mono text-[12px] leading-[1.4] text-tool-accent-text text-ellipsis whitespace-nowrap">
+                        $ {terminalCommand(tool)}
+                      </code>
+                      <pre className="max-h-[180px] m-0 overflow-auto bg-[var(--code-bg)] px-2.5 py-2 font-mono text-[12px] leading-[1.5] text-secondary whitespace-pre-wrap">
+                        {tool.output || '命令未返回文本输出。'}
+                      </pre>
+                    </section>
+                  ))}
+
+                {((consoleFilter === 'all' && manualRuns.length === 0 && terminalTools.length === 0) ||
+                  (consoleFilter === 'manual' && manualRuns.length === 0) ||
+                  (consoleFilter === 'agent' && terminalTools.length === 0)) ? (
+                  <div className="px-3.5 py-7 text-center text-[12px] leading-[1.6] text-dim">
+                    暂无匹配的命令输出。在下方输入命令并回车，即可在当前工作区目录流式执行。
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="border-t border-line bg-panel px-2.5 py-2">
+                <div className="mb-1.5 flex items-center justify-between gap-2 font-mono text-[11px] text-dim">
+                  <span className="truncate" title={consoleCwd || rootPath}>
+                    工作目录：{basename(consoleCwd || rootPath) || '用户主目录'}
+                  </span>
+                  <span>支持 cd / clear / 上下键历史</span>
+                </div>
+                <div className="flex items-center gap-1.5 rounded-[8px] border border-line bg-muted px-2.5 py-1.5 focus-within:border-accent">
+                  <span className="font-mono text-[12px] text-accent-text">$</span>
+                  <input
+                    className="min-w-0 flex-1 border-0 bg-transparent font-mono text-[12px] text-primary outline-none placeholder:text-dim"
+                    type="text"
+                    value={consoleInput}
+                    placeholder="输入工作区命令并按 Enter 执行…"
+                    aria-label="运行工作区命令"
+                    onChange={(event) => setConsoleInput(event.target.value)}
+                    onKeyDown={handleConsoleKeyDown}
+                  />
+                  <button
+                    className="inline-flex h-6 w-6 flex-none items-center justify-center rounded-[5px] border border-transparent bg-transparent text-secondary hover:bg-glass-hover hover:text-primary disabled:opacity-40"
+                    type="button"
+                    aria-label="运行命令"
+                    disabled={!consoleInput.trim()}
+                    onClick={() => void runManualCommand()}
+                  >
+                    <CornerDownLeft size={13} />
+                  </button>
+                </div>
+              </div>
             </div>
           ) : (
             <div className="flex h-full w-full min-w-0 min-h-0 flex-1 flex-col overflow-hidden" id="file-sidebar-panel-files" role="tabpanel" aria-labelledby="file-sidebar-tab-files">
@@ -716,6 +1117,7 @@ export function FileSidebar({ rootPath, open, snapshot, planTabRequest = 0, onCl
                         <button className={`inline-flex h-[23px] items-center gap-1 rounded-[5px] border border-transparent px-1.5 text-[12px] font-medium cursor-pointer ${previewMode === 'source' ? 'border-line! bg-panel! text-primary!' : 'text-dim hover:text-secondary'}`} type="button" onClick={() => setPreviewMode('source')}><Code2 size={11} /><span>源码</span></button>
                       </div>
                     ) : null}
+                    <button className="inline-flex h-[27px] items-center justify-center rounded-[6px] border border-line px-[7px] text-[12px] font-medium text-secondary cursor-pointer enabled:hover:border-line-hover enabled:hover:bg-glass-hover enabled:hover:text-primary disabled:opacity-[0.38] disabled:cursor-not-allowed" type="button" title="全宽预览交付物" aria-label="全宽预览" onClick={() => setFullWidthPreviewOpen(true)}><Maximize2 size={12} /></button>
                     <button className="inline-flex h-[27px] items-center justify-center rounded-[6px] border border-line px-[7px] text-[12px] font-medium text-secondary cursor-pointer enabled:hover:border-line-hover enabled:hover:bg-glass-hover enabled:hover:text-primary disabled:opacity-[0.38] disabled:cursor-not-allowed" type="button" onClick={() => insert({ name: preview.name, path: preview.path, isDirectory: false })}>添加到消息</button>
                     <button className="inline-flex h-[27px] items-center justify-center rounded-[6px] border border-line px-[7px] text-[12px] font-medium text-secondary cursor-pointer enabled:hover:border-line-hover enabled:hover:bg-glass-hover enabled:hover:text-primary disabled:opacity-[0.38] disabled:cursor-not-allowed" type="button" onClick={() => void postJson('/api/open-editor', { filePath: preview.path })}>在编辑器中打开</button>
                   </div>
@@ -786,17 +1188,34 @@ export function FileSidebar({ rootPath, open, snapshot, planTabRequest = 0, onCl
               </div>
                 </div>
               ) : (
-                <div className="w-full min-w-0 min-h-0 flex-1 overflow-auto px-[7px] pt-[5px] pb-3.5" role="tree" aria-label="项目文件树">
-                  {!rootPath ? (
-                    <div className="grid justify-items-center gap-2 px-4 py-12 text-center">
-                      <span className="mb-1 grid h-10 w-10 place-items-center rounded-[8px] border border-line bg-muted text-dim"><Folder size={18} /></span>
-                      <strong className="text-[13px] font-medium text-secondary">没有打开的文件夹</strong>
-                      <p className="m-0 max-w-[210px] text-[12px] leading-[1.55] text-dim">打开一个项目后，这里的文件树、变更和终端输出会跟着会话走。</p>
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                  {rootPath ? (
+                    <div className="border-b border-divider px-2.5 py-2">
+                      <label className="flex h-7 items-center gap-1.5 rounded-[7px] border border-line bg-muted px-2 text-dim focus-within:border-accent focus-within:bg-panel focus-within:text-primary">
+                        <Search size={12} className="flex-none" />
+                        <input
+                          type="search"
+                          value={fileFilter}
+                          onChange={(event) => setFileFilter(event.target.value)}
+                          placeholder="筛选工作区文件…"
+                          aria-label="筛选工作区文件"
+                          className="h-full w-full min-w-0 border-0 bg-transparent text-[12px] text-primary outline-none placeholder:text-dim"
+                        />
+                      </label>
                     </div>
                   ) : null}
-                  {loading && rootItems.length === 0 ? <div className="px-3 py-[26px] text-center text-[12px] text-dim before:mr-[7px] before:inline-block before:h-2.5 before:w-2.5 before:rounded-full before:border before:border-line before:border-t-accent before:align-[-1px] before:content-[''] before:animate-[workbenchSpin_0.8s_linear_infinite]">正在加载文件…</div> : null}
-                  {error ? <div className="min-h-[27px] pl-[45px] pr-2 pt-1.5 pb-[5px] text-[12px] text-error">{error}</div> : null}
-                  {renderItems(rootItems, 0)}
+                  <div className="w-full min-w-0 min-h-0 flex-1 overflow-auto px-[7px] pt-[5px] pb-3.5" role="tree" aria-label="项目文件树">
+                    {!rootPath ? (
+                      <div className="grid justify-items-center gap-2 px-4 py-12 text-center">
+                        <span className="mb-1 grid h-10 w-10 place-items-center rounded-[8px] border border-line bg-muted text-dim"><Folder size={18} /></span>
+                        <strong className="text-[13px] font-medium text-secondary">没有打开的文件夹</strong>
+                        <p className="m-0 max-w-[210px] text-[12px] leading-[1.55] text-dim">打开一个项目后，这里的文件树、变更和终端输出会跟着会话走。</p>
+                      </div>
+                    ) : null}
+                    {loading && rootItems.length === 0 ? <div className="px-3 py-[26px] text-center text-[12px] text-dim before:mr-[7px] before:inline-block before:h-2.5 before:w-2.5 before:rounded-full before:border before:border-line before:border-t-accent before:align-[-1px] before:content-[''] before:animate-[workbenchSpin_0.8s_linear_infinite]">正在加载文件…</div> : null}
+                    {error ? <div className="min-h-[27px] pl-[45px] pr-2 pt-1.5 pb-[5px] text-[12px] text-error">{error}</div> : null}
+                    {renderItems(filteredRootItems, 0)}
+                  </div>
                 </div>
               )}
             </div>

@@ -130,6 +130,8 @@ describe('permission allowance scoping', () => {
     expect(canAllowForSession('bash', { command: 'git push --force origin main' })).toBe(false);
     expect(isHighRiskToolCall('write', { path: '.env' })).toBe(true);
     expect(isHighRiskToolCall('write', { path: '.env.example' })).toBe(false);
+    expect(isHighRiskToolCall('write', { path: '~/.pi/agent/auth.json' })).toBe(true);
+    expect(canAllowForSession('write', { path: 'auth.json' })).toBe(false);
     expect(canAllowForSession('write', { path: '.git/config' })).toBe(false);
     expect(canAllowForSession('write', { path: 'src/app/App.tsx' })).toBe(true);
   });

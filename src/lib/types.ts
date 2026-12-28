@@ -1,7 +1,7 @@
 export type TransportKind = 'rpc' | 'mirror';
 export type ConnectionStatus = 'idle' | 'connecting' | 'connected' | 'disconnected';
-export type WorkspaceView = 'chat' | 'projects' | 'changes' | 'customization' | 'settings';
-export type ThemeId = 'dark' | 'light';
+export type WorkspaceView = 'command-center' | 'chat' | 'projects' | 'changes' | 'customization' | 'settings';
+export type ThemeId = 'dark' | 'light' | 'mono' | 'pine';
 export type ThinkingLevel = 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | string;
 
 export type PlanPhase = 'build' | 'plan' | 'review' | 'executing' | 'complete';
@@ -360,6 +360,8 @@ export interface ModelRoute {
   modelId: string;
 }
 
+export type PermissionMode = 'ask' | 'read-only' | 'full-access';
+
 export interface DesktopSettings {
   tauPort?: number;
   /** Tool permission policy enforced by the bundled Pi extension. */
@@ -514,6 +516,88 @@ export interface PiModelDefaultsResponse {
   defaultModel?: string;
 }
 
+export interface McpRuntimeServerStatus {
+  name: string;
+  status: 'connected' | 'connecting' | 'error' | 'disabled';
+  toolCount: number;
+  tools: Array<{ name: string; registeredName: string; description?: string }>;
+  error?: string;
+}
+
+export interface StoredAuthEntry {
+  provider: string;
+  credentialType: 'oauth' | 'api_key' | string;
+  expiresAt?: number;
+  expired: boolean;
+  enterpriseUrl?: string;
+}
+
+export interface AuthSummaryResponse {
+  path: string;
+  exists: boolean;
+  entries: StoredAuthEntry[];
+}
+
+export interface AuthProviderInfo {
+  id: string;
+  name: string;
+  authType: 'oauth' | 'api_key';
+  isBuiltInOAuth?: boolean;
+  isCustomOAuth?: boolean;
+  usesCallbackServer?: boolean;
+  configured: boolean;
+  credentialType?: string;
+  source?: string;
+  sourceLabel?: string;
+  expiresAt?: number;
+  expired?: boolean;
+  enterpriseUrl?: string;
+  modelCount?: number;
+}
+
+export type OAuthFlowPhase =
+  | 'starting'
+  | 'selecting'
+  | 'prompting'
+  | 'waiting_device_code'
+  | 'waiting_browser'
+  | 'exchanging'
+  | 'success'
+  | 'error'
+  | 'cancelled';
+
+export interface OAuthSelectOption {
+  id: string;
+  label: string;
+}
+
+export interface OAuthFlowState {
+  providerId: string;
+  providerName: string;
+  phase: OAuthFlowPhase;
+  usesCallbackServer?: boolean;
+  authUrl?: string;
+  instructions?: string;
+  userCode?: string;
+  verificationUri?: string;
+  intervalSeconds?: number;
+  expiresInSeconds?: number;
+  progressMessage?: string;
+  error?: string;
+  availableCount?: number;
+  selectPrompt?: {
+    message: string;
+    options: OAuthSelectOption[];
+    request?: ExtensionUiRequest;
+  };
+  textPrompt?: {
+    message: string;
+    placeholder?: string;
+    allowEmpty?: boolean;
+    request?: ExtensionUiRequest;
+  };
+}
+
 
 export interface ToastMessage {
   id: string;
@@ -646,6 +730,12 @@ export interface AppSnapshot {
   showThinking: boolean;
   authConfigured: boolean;
   authEnabled: boolean;
+  authProviders: AuthProviderInfo[];
+  authProvidersLoading: boolean;
+  authConfigPath: string;
+  oauthFlow: OAuthFlowState | null;
+  loginPickerOpen: boolean;
+  mcpRuntimeStatus: McpRuntimeServerStatus[];
   gitStatus: GitStatus | null;
   gitLoading: boolean;
   gitError: string;

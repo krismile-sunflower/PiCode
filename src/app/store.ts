@@ -73,9 +73,18 @@ const initialSnapshot: AppSnapshot = {
   runtimeInfo: null,
   autostartEnabled: false,
   autoCompactionEnabled: false,
-  showThinking: localStorage.getItem('tau-show-thinking') !== 'false',
+  showThinking:
+    typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function'
+      ? localStorage.getItem('tau-show-thinking') !== 'false'
+      : true,
   authConfigured: false,
   authEnabled: false,
+  authProviders: [],
+  authProvidersLoading: false,
+  authConfigPath: '',
+  oauthFlow: null,
+  loginPickerOpen: false,
+  mcpRuntimeStatus: [],
   gitStatus: null,
   gitLoading: false,
   gitError: '',

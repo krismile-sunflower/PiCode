@@ -360,4 +360,66 @@ describe('MessageList', () => {
     expect(screen.getByText('完成了拆解')).toBeInTheDocument();
     expect(screen.getAllByText('已完成').length).toBeGreaterThan(1);
   });
+
+  it('renders Turn Artifacts strip for modified files and dispatches preview event', () => {
+    const listener = vi.fn();
+    window.addEventListener('pi-studio:open-file-preview', listener);
+    try {
+      const timeline: TimelineItem[] = [
+        { id: 'user-1', kind: 'message', message: { id: 'user-1', role: 'user', content: '生成一份报告' } },
+        {
+          id: 'tool-write-1',
+          kind: 'tool',
+          tool: {
+            toolCallId: 'tool-write-1',
+            toolName: 'write',
+            args: { path: 'docs/report.md', content: '# 报告' },
+            status: 'complete',
+            output: 'ok',
+          },
+        },
+        {
+          id: 'assistant-1',
+          kind: 'message',
+          message: { id: 'assistant-1', role: 'assistant', content: '报告已写入 docs/report.md。' },
+        },
+      ];
+
+      render(<MessageList timeline={timeline} streaming={false} />);
+
+      expect(screen.getByLabelText('本轮变更文件')).toBeInTheDocument();
+      const chip = screen.getByRole('button', { name: 'report.md' });
+      fireEvent.click(chip);
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect((listener.mock.calls[0]?.[0] as CustomEvent<{ path: string }>).detail).toEqual({
+        path: 'docs/report.md',
+      });
+    } finally {
+      window.removeEventListener('pi-studio:open-file-preview', listener);
+    }
+  });
+
+  it('shows live working status bar with abort button while streaming', () => {
+    const onAbort = vi.fn();
+    const timeline: TimelineItem[] = [
+      { id: 'user-1', kind: 'message', message: { id: 'user-1', role: 'user', content: '运行检查' } },
+      {
+        id: 'tool-run-1',
+        kind: 'tool',
+        tool: {
+          toolCallId: 'tool-run-1',
+          toolName: 'bash',
+          args: { command: 'pnpm test' },
+          status: 'streaming',
+          output: '',
+        },
+      },
+    ];
+
+    render(<MessageList timeline={timeline} streaming onAbort={onAbort} />);
+
+    expect(screen.getByRole('status')).toHaveTextContent('正在执行 bash…');
+    fireEvent.click(screen.getByRole('button', { name: '停止 (Esc)' }));
+    expect(onAbort).toHaveBeenCalledTimes(1);
+  });
 });

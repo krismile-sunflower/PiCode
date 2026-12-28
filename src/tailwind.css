@@ -11,7 +11,7 @@
   * { @apply m-0 box-border p-0; }
   :focus-visible { @apply outline-2 outline-offset-2 outline-accent; }
   input:focus-visible, textarea:focus-visible, select:focus-visible { @apply outline-none; }
-  html, body { @apply h-full w-full; }
+  html, body { @apply h-full w-full; scroll-behavior: smooth; }
   body {
     @apply overflow-hidden bg-solid text-primary antialiased;
     font-family: var(--app-font-sans);
@@ -135,7 +135,7 @@
 }
 
 @custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
-@custom-variant app-dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@custom-variant app-dark (&:where([data-theme="dark"], [data-theme="dark"] *, [data-theme="mono"], [data-theme="mono"] *, [data-theme="pine"], [data-theme="pine"] *));
 
 /* Animation keyframes referenced by `animate-[...]` utilities in markup.
    Motion is restricted to a short opacity + 2px settle, plus one running-state
